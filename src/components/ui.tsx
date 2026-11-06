@@ -1,6 +1,20 @@
-import { gravatar, resolveGithubAvatar } from "../lib/avatars";
+import {
+  gravatar,
+  resolveGithubAvatar,
+  cachedGithubAvatar,
+  subscribeGithubAvatars,
+} from "../lib/avatars";
+import { useAvatarImage } from "../lib/avatarImageStore";
+import { avatarImageIdentity } from "../lib/avatarImages";
 import logo from "../../assets/logo/repoweft-icon.svg";
-import { memo, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  memo,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { X, Check, Cloud, Laptop, Tag, FolderGit2 } from "lucide-react";
 import { useI18n } from "../lib/i18n";
 
@@ -149,21 +163,31 @@ export const Avatar = memo(function Avatar({
   githubRepo?: string | null;
   hash?: string;
 }) {
-  const [url, setUrl] = useState("");
-  const [fallback, setFallback] = useState("");
+  const cached = useSyncExternalStore(
+    subscribeGithubAvatars,
+    () => cachedGithubAvatar(email),
+    () => null,
+  );
+  const [resolved, setResolved] = useState<{
+    email: string;
+    url: string;
+  } | null>(null);
+  const source = cached || (resolved?.email === email ? resolved.url : null);
+  const image = useAvatarImage(source);
+  const [failedSource, setFailedSource] = useState<string | null>(null);
+  // Non-GitHub repositories retain the existing email-avatar fallback.
+  const url =
+    image ||
+    (source && source !== failedSource && !avatarImageIdentity(source)
+      ? source
+      : "");
   useEffect(() => {
     let cancelled = false;
-    setUrl("");
-    setFallback("");
-    // Resolve independently of repository loading. Rows share cached requests per author.
     void resolveGithubAvatar(email, githubRepo, hash)
       .then(async (github) => {
-        const backup =
-          !github && !githubRepo && email.trim() ? await gravatar(email) : "";
-        if (!cancelled) {
-          setFallback(backup);
-          setUrl(github || backup);
-        }
+        const url =
+          github || (!githubRepo && email.trim() ? await gravatar(email) : "");
+        if (!cancelled) setResolved({ email, url });
       })
       .catch(() => {});
     return () => {
@@ -177,9 +201,9 @@ export const Avatar = memo(function Avatar({
           src={url}
           alt={name}
           referrerPolicy="no-referrer"
-          loading="lazy"
-          decoding="async"
-          onError={() => setUrl(url !== fallback ? fallback : "")}
+          onError={() => {
+            if (!image) setFailedSource(source);
+          }}
         />
       ) : (
         name.slice(0, 1)

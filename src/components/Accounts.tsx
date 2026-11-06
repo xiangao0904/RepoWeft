@@ -1,3 +1,5 @@
+import { useAvatarImage } from "../lib/avatarImageStore";
+import { registerGithubAccount } from "../lib/avatars";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
@@ -32,25 +34,22 @@ function GitHubMark() {
   return <span className="github-mark" aria-hidden="true" />;
 }
 function AccountAvatar({ account }: { account: Account }) {
-  const [failed, setFailed] = useState(false);
-  const src = /^\d+$/.test(account.id)
-    ? `https://avatars.githubusercontent.com/u/${account.id}?s=80&v=4`
-    : null;
+  const src = useAvatarImage(
+    /^\d+$/.test(account.id)
+      ? `https://avatars.githubusercontent.com/u/${account.id}`
+      : null,
+  );
   return (
     <span className="account-avatar" aria-hidden="true">
-      {src && !failed ? (
-        <img
-          src={src}
-          alt=""
-          referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
-        />
+      {src ? (
+        <img src={src} alt="" />
       ) : (
         <span>{account.login.slice(0, 1).toUpperCase()}</span>
       )}
     </span>
   );
 }
+
 type Accounts = { accounts: Account[]; activeId: string | null };
 type Configuration = { configured: boolean; installationUrl: string | null };
 const empty: Accounts = { accounts: [], activeId: null };
@@ -66,6 +65,10 @@ export function AccountsProvider({ children }: { children: ReactNode }) {
     configured: false,
     installationUrl: null,
   });
+  useEffect(() => {
+    for (const account of state.accounts)
+      registerGithubAccount(account.id, account.login);
+  }, [state.accounts]);
   const [visible, setVisible] = useState(false);
   const [seen, setSeen] = useStored("accountsWelcomeSeen", false);
   const [token, setToken] = useState("");

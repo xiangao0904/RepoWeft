@@ -93,6 +93,10 @@ export function createAvatarResolver(
   const urls = new Map<string, string>();
   const emails = new Map<string, string>();
   const unresolved = new Set<string>();
+  const listeners = new Set<() => void>();
+  const emit = () => {
+    for (const listener of listeners) listener();
+  };
   let scheduled = false;
   function persist() {
     if (scheduled) return;
@@ -122,10 +126,31 @@ export function createAvatarResolver(
     if (emails.size >= LIMIT) emails.delete(emails.keys().next().value!);
     emails.set(email, identity);
     persist();
+    emit();
   }
   function known(email: string): string | null {
     const identity = emails.get(email);
     return (identity && urls.get(identity)) || null;
+  }
+  function peek(email: string): string | null {
+    const normalized = email.trim().toLowerCase();
+    const direct = githubIdentity(normalized);
+    const identity = direct && avatarIdentity(direct);
+    return (
+      known(normalized) || (identity && urls.get(identity)) || direct || null
+    );
+  }
+  function registerAccount(id: string, login: string) {
+    if (!/^\d+$/.test(id) || !/^[a-z\d](?:[a-z\d-]*[a-z\d])?$/i.test(login))
+      return;
+    const identity = `login/${login.toLowerCase()}`;
+    const url = `https://avatars.githubusercontent.com/u/${id}`;
+    if (urls.get(identity) === url) return;
+    urls.delete(identity);
+    if (urls.size >= LIMIT) urls.delete(urls.keys().next().value!);
+    urls.set(identity, url);
+    persist();
+    emit();
   }
   let restored = false;
   try {
@@ -308,8 +333,8 @@ export function createAvatarResolver(
     prune();
     const lifecycle = repository ? controllerFor(repository).signal : undefined;
     const normalized = email.trim().toLowerCase();
-    const direct = githubIdentity(email);
-    if (direct) return freshAvatar(direct);
+    const existing = peek(normalized);
+    if (existing) return freshAvatar(existing);
     // Let a bulk page settle first: it usually answers every visible row at once.
     const running = repository ? warming.get(repository) : undefined;
     if (running) await settled(running);
@@ -394,13 +419,28 @@ export function createAvatarResolver(
     cachePut(key, { expires: Date.now() + TTL, value });
     return value;
   }
-  return { resolve, warm, cancel };
+  return {
+    resolve,
+    warm,
+    cancel,
+    peek,
+    registerAccount,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
 }
 const github = createAvatarResolver(fetch, async (repository, hash) => {
   if (!("__TAURI_INTERNALS__" in globalThis)) return null;
   return invoke<string | null>("github_commit_avatar", { repository, hash });
 });
 export const resolveGithubAvatar = github.resolve;
+export const cachedGithubAvatar = github.peek;
+export const registerGithubAccount = github.registerAccount;
+export const subscribeGithubAvatars = github.subscribe;
 export function cancelGithubAvatars(remotes: string[]) {
   for (const remote of remotes) {
     const repository = githubRepository(remote);

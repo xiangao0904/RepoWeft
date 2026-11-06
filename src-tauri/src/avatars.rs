@@ -61,9 +61,131 @@ pub async fn github_commit_avatar(
     Ok(commit_author(&String::from_utf8_lossy(&bytes)))
 }
 
+fn image_url(identity: &str) -> Option<String> {
+    match identity.split_once('/') {
+        Some(("u", id))
+            if !id.is_empty() && id.len() <= 20 && id.bytes().all(|b| b.is_ascii_digit()) =>
+        {
+            Some(format!(
+                "https://avatars.githubusercontent.com/u/{id}?s=80&v=4"
+            ))
+        }
+        Some(("login", login))
+            if !login.is_empty()
+                && login.len() <= 39
+                && login
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+                && !login.starts_with('-')
+                && !login.ends_with('-') =>
+        {
+            Some(format!("https://github.com/{login}.png?s=80"))
+        }
+        _ => None,
+    }
+}
+
+fn image_mime(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("image/png")
+    } else if bytes.starts_with(b"\xff\xd8\xff") {
+        Some("image/jpeg")
+    } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        Some("image/gif")
+    } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
+        Some("image/webp")
+    } else {
+        None
+    }
+}
+#[derive(serde::Serialize)]
+pub struct AvatarImage {
+    mime: String,
+    bytes: Vec<u8>,
+}
+
+// Download public avatars outside the webview so CORS and per-element image
+// failures cannot split the account menu and commit history into separate caches.
+#[tauri::command]
+pub async fn github_avatar_image(identity: String) -> Result<AvatarImage, String> {
+    let url = image_url(&identity).ok_or("Invalid GitHub avatar")?;
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    let client = CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .user_agent("RepoWeft/0.1.0")
+            .timeout(std::time::Duration::from_secs(8))
+            .redirect(reqwest::redirect::Policy::custom(|attempt| {
+                if attempt.previous().len() >= 5 {
+                    return attempt.error("Too many avatar redirects");
+                }
+                if attempt.url().scheme() == "https"
+                    && matches!(
+                        attempt.url().host_str(),
+                        Some("github.com" | "avatars.githubusercontent.com")
+                    )
+                {
+                    attempt.follow()
+                } else {
+                    attempt.error("Invalid avatar redirect")
+                }
+            }))
+            .build()
+            .expect("HTTP client")
+    });
+    let mut response = client
+        .get(url)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?
+        .error_for_status()
+        .map_err(|e| e.to_string())?;
+    const MAX_BYTES: usize = 72_000;
+    if response.content_length().unwrap_or(0) > MAX_BYTES as u64 {
+        return Err("Avatar too large".into());
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|e| e.to_string())? {
+        if bytes.len() + chunk.len() > MAX_BYTES {
+            return Err("Avatar too large".into());
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    let mime = image_mime(&bytes)
+        .ok_or("Invalid avatar image")?
+        .to_string();
+    Ok(AvatarImage { mime, bytes })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn image_requests_only_accept_public_github_identities() {
+        assert_eq!(
+            image_url("u/123").unwrap(),
+            "https://avatars.githubusercontent.com/u/123?s=80&v=4"
+        );
+        assert_eq!(
+            image_url("login/alice").unwrap(),
+            "https://github.com/alice.png?s=80"
+        );
+        for identity in [
+            "u/",
+            "u/../private",
+            "u/1?x=1",
+            "login/a/b",
+            "login/-alice",
+            "https://evil.test/x",
+        ] {
+            assert!(image_url(identity).is_none());
+        }
+        assert_eq!(image_mime(b"\x89PNG\r\n\x1a\nrest"), Some("image/png"));
+        assert_eq!(image_mime(b"\xff\xd8\xffrest"), Some("image/jpeg"));
+        assert_eq!(image_mime(b"GIF89arest"), Some("image/gif"));
+        assert_eq!(image_mime(b"RIFF1234WEBPrest"), Some("image/webp"));
+        assert!(image_mime(b"<html>error</html>").is_none());
+        assert!(image_mime(b"<svg></svg>").is_none());
+    }
     #[test]
     #[ignore = "Set REPOWEFT_GITHUB_REPOSITORY and REPOWEFT_GITHUB_HASH for a live check"]
     fn live_github_avatar() {

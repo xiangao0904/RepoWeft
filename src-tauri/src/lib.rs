@@ -79,6 +79,7 @@ pub fn run() {
             git::ssh_reuse_enabled,
             git::ssh_forget_password,
             avatars::github_commit_avatar,
+            avatars::github_avatar_image,
             terminal::terminal_open,
             terminal::terminal_write,
             terminal::terminal_resize,

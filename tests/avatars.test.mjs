@@ -388,3 +388,63 @@ test("bulk cache writes obey the same eviction limit as individual lookups", asy
   await resolver.resolve("author0@example.com", "org/repo", hash);
   assert.equal(calls, 2);
 });
+
+test("cached identities are synchronous and never wait for another repository warmup", async () => {
+  const storage = memoryStorage();
+  const resolver = createAvatarResolver(
+    async (url) => {
+      if (String(url).includes("per_page")) return new Promise(() => {});
+      return response();
+    },
+    undefined,
+    storage,
+  );
+  await resolver.resolve("alice@example.com", "owner/first", hash);
+  assert.match(resolver.peek(" Alice@Example.com "), /u\/123/);
+  void resolver.warm("owner/second", commits("a@x.com", "b@x.com", "c@x.com"));
+  const resolved = await Promise.race([
+    resolver.resolve("alice@example.com", "owner/second", hash),
+    new Promise((done) => setTimeout(() => done("timeout"), 30)),
+  ]);
+  assert.notEqual(resolved, "timeout");
+  assert.match(resolved, /u\/123/);
+  resolver.cancel("owner/second");
+  await tick();
+  assert.match(
+    createAvatarResolver(
+      async () => {
+        throw new Error("offline");
+      },
+      undefined,
+      storage,
+    ).peek("alice@example.com"),
+    /u\/123/,
+  );
+});
+test("verified account ID also serves numeric and legacy login noreply authors", async () => {
+  const storage = memoryStorage();
+  const resolver = createAvatarResolver(
+    async () => {
+      throw new Error("Must not request");
+    },
+    undefined,
+    storage,
+  );
+  let updates = 0;
+  const unsubscribe = resolver.subscribe(() => updates++);
+  resolver.registerAccount("123", "Alice");
+  assert.match(resolver.peek("alice@users.noreply.github.com"), /u\/123/);
+  assert.match(resolver.peek("123+alice@users.noreply.github.com"), /u\/123/);
+  assert.equal(resolver.peek("alice@example.com"), null);
+  assert.equal(
+    resolver.peek("other@users.noreply.github.com"),
+    "https://github.com/other.png",
+  );
+  assert.equal(updates, 1);
+  resolver.registerAccount("bad", "Alice");
+  assert.equal(updates, 1);
+  unsubscribe();
+  await tick();
+  const restarted = createAvatarResolver(undefined, undefined, storage);
+  assert.match(restarted.peek("ALICE@users.noreply.github.com"), /u\/123/);
+});
