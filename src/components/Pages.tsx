@@ -1,3 +1,5 @@
+import { ShortcutSettings } from "./ShortcutSettings";
+import { formatBinding, isMac, type Bindings } from "../lib/shortcuts";
 import { AccountSettings } from "./Accounts";
 import { useEffect, useState } from "react";
 import {
@@ -35,7 +37,7 @@ interface RepositoriesProps {
   onViewAll: () => void;
   onServers: () => void;
 }
-export function Home(props: RepositoriesProps) {
+export function Home(props: RepositoriesProps & { bindings: Bindings }) {
   const { t } = useI18n();
   return (
     <div className="home-page">
@@ -57,14 +59,14 @@ export function Home(props: RepositoriesProps) {
                 title: "open",
                 desc: "openDescription",
                 icon: FolderGit2,
-                shortcut: "Ctrl O",
+                shortcut: formatBinding(props.bindings.open, isMac()),
               },
               {
                 type: "clone",
                 title: "clone",
                 desc: "cloneDescription",
                 icon: ArrowDownToLine,
-                shortcut: "",
+                shortcut: formatBinding(props.bindings.clone, isMac()),
               },
               {
                 type: "server",
@@ -442,11 +444,15 @@ export function Settings({
   setLocale,
   theme,
   setTheme,
+  bindings,
+  onBindingsChange,
 }: {
   locale: Locale;
   setLocale: (locale: Locale) => void;
   theme: string;
   setTheme: (theme: string) => void;
+  bindings: Bindings;
+  onBindingsChange: (value: Bindings) => void;
 }) {
   const { t } = useI18n();
   return (
@@ -505,19 +511,7 @@ export function Settings({
           </div>
         </div>
       </section>
-      <section className="settings-section">
-        <h3 className="section-label">{t("shortcuts")}</h3>
-        <div className="settings-card">
-          {(["openShortcut", "searchShortcut", "refreshShortcut"] as const).map(
-            (key, i) => (
-              <div className="settings-row shortcut-row" key={key}>
-                <strong>{t(key)}</strong>
-                <kbd>{["Ctrl O", "Ctrl K", "Ctrl R"][i]}</kbd>
-              </div>
-            ),
-          )}
-        </div>
-      </section>
+      <ShortcutSettings bindings={bindings} onChange={onBindingsChange} />
       <div className="about-card">
         <Brand />
         <div>

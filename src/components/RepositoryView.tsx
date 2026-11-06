@@ -1201,6 +1201,7 @@ function Changes({
         </div>
         <form
           className="commit-form"
+          data-commit-form
           onSubmit={(e) => {
             e.preventDefault();
             if (

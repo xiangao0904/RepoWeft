@@ -1,6 +1,30 @@
 import { createContext, useContext } from "react";
 
 export const en = {
+  shortcutWriteCommit: "Write a commit message",
+  shortcutGeneral: "General",
+  shortcutNavigation: "Navigation",
+  shortcutRepository: "Repository",
+  shortcutNextRepository: "Next repository",
+  shortcutPreviousRepository: "Previous repository",
+  shortcutCloseRepository: "Close repository",
+  shortcutSearch: "Search keyboard shortcuts",
+  shortcutDescription:
+    "Click a binding and press a key combination. Changes are saved automatically. Shortcuts pause while typing or using a dialog; the command menu remains available in text fields, and the commit shortcut works in the commit form. The terminal keeps its own keys except the terminal toggle.",
+  shortcutRecord: "Press keys…",
+  shortcutRecordHint: "Press Escape to cancel. Tab moves to the next control.",
+  shortcutUnassigned: "Unassigned",
+  shortcutChange: "Change shortcut",
+  shortcutClear: "Remove binding",
+  shortcutReset: "Restore default",
+  shortcutResetAll: "Restore all defaults",
+  shortcutInvalid:
+    "Use Ctrl or Command with a key, or an available function key. This key combination is unavailable.",
+  shortcutReserved:
+    "This combination is reserved for editing or system controls.",
+  shortcutConflict: "This combination is already assigned to:",
+  shortcutCustomized: "Customized",
+
   workspaceTags: "Tags",
   workspaceStashes: "Stashes",
   tagsEmptyHint: "Right-click a commit to create a tag.",
@@ -458,6 +482,29 @@ export const en = {
 export type MessageKey = keyof typeof en;
 export type Locale = "en" | "zh-CN";
 export const zh: Record<MessageKey, string> = {
+  shortcutWriteCommit: "填写提交信息",
+  shortcutGeneral: "通用",
+  shortcutNavigation: "导航",
+  shortcutRepository: "仓库",
+  shortcutNextRepository: "下一个仓库",
+  shortcutPreviousRepository: "上一个仓库",
+  shortcutCloseRepository: "关闭仓库",
+  shortcutSearch: "搜索快捷键",
+  shortcutDescription:
+    "点击快捷键后按下新的组合键，修改会自动保存。输入文字或打开弹窗时暂停快捷键，文本框内仍可打开命令菜单，提交表单内可使用提交快捷键。终端保留自身按键，仅响应终端切换快捷键。",
+  shortcutRecord: "请按下组合键…",
+  shortcutRecordHint: "按 Escape 取消，按 Tab 移到下一个控件。",
+  shortcutUnassigned: "未设置",
+  shortcutChange: "修改快捷键",
+  shortcutClear: "解除绑定",
+  shortcutReset: "恢复默认",
+  shortcutResetAll: "全部恢复默认",
+  shortcutInvalid:
+    "请使用 Ctrl 或 Command 加其他按键，或可用的功能键。当前组合键无法使用。",
+  shortcutReserved: "该组合键已保留给文本编辑或系统操作。",
+  shortcutConflict: "该组合键已用于：",
+  shortcutCustomized: "已修改",
+
   workspaceTags: "标签",
   workspaceStashes: "暂存栈",
   tagsEmptyHint: "右键点击提交，即可创建标签。",

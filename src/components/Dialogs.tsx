@@ -1,3 +1,12 @@
+import {
+  commands,
+  commandEnabled,
+  formatBinding,
+  isMac,
+  type Bindings,
+  type CommandContext,
+  type CommandId,
+} from "../lib/shortcuts";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { open as pickDirectory } from "@tauri-apps/plugin-dialog";
 import {
@@ -39,7 +48,9 @@ export interface DialogProps {
   onOpen: (repo: Repository, signal?: AbortSignal) => Promise<boolean>;
   onSaveHost: (host: SSHHost) => void;
   onAction: (action: Action) => Promise<boolean>;
-  onCommand: (type: "open" | "clone" | "init" | "server" | "settings") => void;
+  onCommand: (id: CommandId) => void;
+  bindings: Bindings;
+  commandContext: CommandContext;
 }
 
 export function Dialogs(props: DialogProps) {
@@ -612,16 +623,33 @@ function RepositoryDialog({ dialog, onClose, onOpen, onAction }: DialogProps) {
   );
 }
 
-function CommandDialog({ onClose, onCommand }: DialogProps) {
+function CommandDialog({
+  onClose,
+  onCommand,
+  bindings,
+  commandContext,
+}: DialogProps) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
-  const commands = [
-    { type: "open", key: "open" },
-    { type: "clone", key: "clone" },
-    { type: "init", key: "init" },
-    { type: "server", key: "connect" },
-    { type: "settings", key: "settings" },
-  ] as const;
+  const [selected, setSelected] = useState(0);
+  const list = useRef<HTMLDivElement>(null);
+  const filtered = commands.filter(
+    (c) =>
+      c.id !== "commands" &&
+      `${t(c.label)} ${t(c.group)}`
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
+  const available = filtered.filter((c) =>
+    commandEnabled(c.id, commandContext),
+  );
+  const active =
+    available[Math.min(selected, Math.max(0, available.length - 1))];
+  useEffect(() => {
+    list.current
+      ?.querySelector('[data-selected="true"]')
+      ?.scrollIntoView({ block: "nearest" });
+  }, [selected, query]);
   return (
     <Modal title={t("commandMenu")} onClose={onClose}>
       <div className="command-search">
@@ -630,19 +658,62 @@ function CommandDialog({ onClose, onCommand }: DialogProps) {
           autoFocus
           placeholder={t("searchCommands")}
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setSelected(0);
+          }}
           aria-label={t("searchCommands")}
+          aria-controls="command-results"
+          aria-activedescendant={active ? `command-${active.id}` : undefined}
+          role="combobox"
+          aria-expanded="true"
+          aria-autocomplete="list"
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return;
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault();
+              setSelected((index) =>
+                available.length
+                  ? (index +
+                      (event.key === "ArrowDown" ? 1 : -1) +
+                      available.length) %
+                    available.length
+                  : 0,
+              );
+            } else if (event.key === "Enter" && active) {
+              event.preventDefault();
+              onCommand(active.id);
+            }
+          }}
         />
       </div>
-      <div className="command-list">
-        {commands
-          .filter((c) => t(c.key).toLowerCase().includes(query.toLowerCase()))
-          .map((c) => (
-            <button key={c.type} onClick={() => onCommand(c.type)}>
-              <span>{t(c.key)}</span>
-              <ChevronRight size={15} />
-            </button>
-          ))}
+      <div
+        className="command-list"
+        id="command-results"
+        role="listbox"
+        aria-label={t("commandMenu")}
+        ref={list}
+      >
+        {filtered.map((command) => (
+          <button
+            key={command.id}
+            id={`command-${command.id}`}
+            role="option"
+            aria-selected={active?.id === command.id}
+            data-selected={active?.id === command.id}
+            disabled={!commandEnabled(command.id, commandContext)}
+            onClick={() => onCommand(command.id)}
+          >
+            <span>
+              {t(command.label)}
+              <small>{t(command.group)}</small>
+            </span>
+            {bindings[command.id] && (
+              <kbd>{formatBinding(bindings[command.id], isMac())}</kbd>
+            )}
+          </button>
+        ))}
+        {!filtered.length && <p className="command-empty">{t("noResults")}</p>}
       </div>
     </Modal>
   );

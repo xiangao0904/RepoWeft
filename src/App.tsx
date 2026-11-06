@@ -1,3 +1,12 @@
+import { conflicted } from "./lib/changes";
+import {
+  commandEnabled,
+  formatBinding,
+  isMac,
+  matchShortcut,
+  resolveBindings,
+  type CommandId,
+} from "./lib/shortcuts";
 import { isReadCancelled } from "./lib/requests";
 import {
   AccountsProvider,
@@ -86,6 +95,12 @@ type Page = "home" | "workspaces" | "servers" | "settings" | "repository";
 
 export default function App() {
   const [locale, setLocale] = useStored<Locale>("locale", "zh-CN");
+  const [savedBindings, setBindings] = useStored<unknown>("shortcuts", {});
+  const bindings = useMemo(
+    () => resolveBindings(savedBindings),
+    [savedBindings],
+  );
+  const shortcutLabel = (id: CommandId) => formatBinding(bindings[id], isMac());
   const [theme, setTheme] = useStored<string>("theme", "dark");
   const [repositories, setRepositories] = useStored<Repository[]>(
     "repositories",
@@ -100,6 +115,13 @@ export default function App() {
   const [repo, setRepo] = useState<Repository | null>(null);
   const [data, setData] = useState<Snapshot | null>(null);
   const [tab, setTab] = useState<RepoTab>("history");
+  const [commitFocus, setCommitFocus] = useState(0);
+  useEffect(() => {
+    if (commitFocus)
+      document
+        .querySelector<HTMLInputElement>("[data-commit-form] input")
+        ?.focus();
+  }, [commitFocus]);
   const [terminalOpen, setTerminalOpen] = useState(false);
   const [terminalHeight, setTerminalHeight] = useStored("terminalHeight", 260);
   const [busy, setBusy] = useState(false);
@@ -317,26 +339,144 @@ export default function App() {
       setBusy(false);
     }
   }
-  const latest = useRef({ refresh, setDialog });
-  latest.current = { refresh, setDialog };
-  useEffect(() => {
-    function shortcut(e: KeyboardEvent) {
-      if (!e.ctrlKey && !e.metaKey) return;
-      if (e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        latest.current.setDialog({ type: "commands" });
+  const commandContext = {
+    repository: Boolean(repo && data),
+    busy,
+    repositoryCount: openRepositories.length,
+    commitForm: page === "repository" && tab === "changes",
+    canStage: data?.files.some(
+      (f) => !conflicted(f) && (f.worktree !== " " || f.index === "?"),
+    ),
+    canUnstage: data?.files.some(
+      (f) => !conflicted(f) && f.index !== " " && f.index !== "?",
+    ),
+  };
+  function runCommand(id: CommandId) {
+    if (!commandEnabled(id, commandContext) || auth) return;
+    switch (id) {
+      case "stageAll":
+      case "unstageAll": {
+        setDialog(null);
+        const files = data!.files.filter(
+          (f) =>
+            !conflicted(f) &&
+            (id === "stageAll"
+              ? f.worktree !== " " || f.index === "?"
+              : f.index !== " " && f.index !== "?"),
+        );
+        void action({
+          kind: id === "stageAll" ? "stage" : "unstage",
+          paths: files.flatMap((f) => [
+            f.path,
+            ...(f.originalPath ? [f.originalPath] : []),
+          ]),
+        });
+        break;
       }
-      if (e.key.toLowerCase() === "o") {
-        e.preventDefault();
-        latest.current.setDialog({ type: "open" });
-      }
-      if (e.key.toLowerCase() === "r") {
-        e.preventDefault();
-        void latest.current.refresh();
+      case "writeCommit":
+        setDialog(null);
+        setPage("repository");
+        setTab("changes");
+        setCommitFocus((value) => value + 1);
+        break;
+      case "commit":
+        setDialog(null);
+        document
+          .querySelector<HTMLFormElement>("[data-commit-form]")
+          ?.requestSubmit();
+        break;
+      case "commands":
+        setDialog({ type: "commands" });
+        break;
+      case "open":
+      case "clone":
+      case "init":
+      case "branch":
+      case "remote":
+        setDialog({ type: id });
+        break;
+      case "settings":
+      case "home":
+      case "workspaces":
+      case "servers":
+        setDialog(null);
+        setPage(id);
+        break;
+      case "history":
+      case "changes":
+      case "branches":
+      case "remotes":
+        setDialog(null);
+        setPage("repository");
+        setTab(id);
+        break;
+      case "terminal":
+        setDialog(null);
+        setPage("repository");
+        setTerminalOpen((open) => !open);
+        break;
+      case "refresh":
+        setDialog(null);
+        void refresh();
+        break;
+      case "fetch":
+      case "pull":
+      case "push":
+        setDialog(null);
+        void action({ kind: id });
+        break;
+      case "closeRepository":
+        setDialog(null);
+        if (repo) closeRepository(repo.id);
+        break;
+      case "nextRepository":
+      case "previousRepository": {
+        setDialog(null);
+        const index = openRepositories.findIndex(
+          (item) => item.id === repo?.id,
+        );
+        const offset = id === "nextRepository" ? 1 : -1;
+        const next =
+          (index + offset + openRepositories.length) % openRepositories.length;
+        void openRepo(openRepositories[next]);
+        break;
       }
     }
-    window.addEventListener("keydown", shortcut);
-    return () => window.removeEventListener("keydown", shortcut);
+  }
+  const latest = useRef({
+    runCommand,
+    bindings,
+    commandContext,
+    blocked: Boolean(dialog || auth),
+  });
+  latest.current = {
+    runCommand,
+    bindings,
+    commandContext,
+    blocked: Boolean(dialog || auth),
+  };
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      const current = latest.current;
+      if (current.blocked) return;
+      const id = matchShortcut(
+        event,
+        current.bindings,
+        current.commandContext,
+        isMac(),
+      );
+      if (!id) return;
+      event.preventDefault();
+      if (
+        id === "terminal" &&
+        event.target instanceof Element &&
+        event.target.closest(".terminal-panel, .xterm")
+      )
+        event.stopPropagation();
+      current.runCommand(id);
+    }
+    window.addEventListener("keydown", shortcut, true);
+    return () => window.removeEventListener("keydown", shortcut, true);
   }, []);
   function saveHost(host: SSHHost) {
     setHosts((items) => [...items.filter((h) => h.id !== host.id), host]);
@@ -454,7 +594,7 @@ export default function App() {
               >
                 <Search size={14} />
                 <span>{t("commandMenu")}</span>
-                <kbd>Ctrl K</kbd>
+                {bindings.commands && <kbd>{shortcutLabel("commands")}</kbd>}
               </button>
             </div>
             {desktop && (
@@ -632,7 +772,7 @@ export default function App() {
                   <span>{t("quickActions")}</span>
                   <button onClick={() => setDialog({ type: "open" })}>
                     {t("open")}
-                    <kbd>Ctrl O</kbd>
+                    {bindings.open && <kbd>{shortcutLabel("open")}</kbd>}
                   </button>
                   <button onClick={() => setDialog({ type: "clone" })}>
                     {t("clone")}
@@ -640,7 +780,9 @@ export default function App() {
                   </button>
                   <button onClick={() => setDialog({ type: "commands" })}>
                     {t("commandMenu")}
-                    <kbd>Ctrl K</kbd>
+                    {bindings.commands && (
+                      <kbd>{shortcutLabel("commands")}</kbd>
+                    )}
                   </button>
                 </div>
                 <div className="sidebar-version">
@@ -771,7 +913,7 @@ export default function App() {
                   </div>
                 </>
               ) : page === "home" ? (
-                <Home {...repoProps} />
+                <Home {...repoProps} bindings={bindings} />
               ) : page === "workspaces" ? (
                 <Workspaces {...repoProps} />
               ) : page === "servers" ? (
@@ -794,6 +936,8 @@ export default function App() {
                   setLocale={setLocale}
                   theme={theme}
                   setTheme={setTheme}
+                  bindings={bindings}
+                  onBindingsChange={setBindings}
                 />
               )}
             </main>
@@ -828,12 +972,9 @@ export default function App() {
               onOpen={openRepo}
               onSaveHost={saveHost}
               onAction={action}
-              onCommand={(type) => {
-                if (type === "settings" || type === "server") {
-                  setPage(type === "settings" ? "settings" : "servers");
-                  setDialog(null);
-                } else setDialog({ type });
-              }}
+              onCommand={runCommand}
+              bindings={bindings}
+              commandContext={commandContext}
             />
           )}
           {auth && (
