@@ -9,32 +9,32 @@
   </p>
 </div>
 
-## 这是什么
+## 简介
 
-RepoWeft 是一个桌面 Git 客户端。本地仓库和 SSH 服务器上的仓库都能放在同一个窗口里管理，远程操作直接在那台服务器上执行，不用先同步到本地。
+RepoWeft 是基于 Tauri、React 和 TypeScript 的桌面 Git 客户端，用于统一管理本地仓库与 SSH 服务器上的仓库。远程 Git 命令在目标服务器上执行，无需先同步到本地。
 
-目前提供 Windows x64 安装包，版本 v0.1.0。
+当前版本 v0.1.0，提供 Windows x64 安装包。
 
-## 能做什么
+## 功能
 
-- 打开、克隆、初始化本地仓库；通过 SSH 管理服务器上的仓库。最近访问、收藏和同时打开多个仓库都支持。
-- 看提交关系图、分支和标签、提交搜索、文件差异，以及文件历史和逐行归属。
-- 暂存 / 取消暂存、提交、修改上一次提交；未跟踪文件可以批量忽略或删除，删除前会确认。
-- 新建、切换、重命名、删除分支，也可以从 HEAD 或孤立分支开始；合并、变基、重置、还原、拣选和改提交信息都能做。
-- Fetch、Pull、Push，首次推送自动设置上游；冲突可以选版本或手动编辑。
-- 标签和贮藏的常用操作。
-- GitHub 设备码登录，支持多账号；也可以用个人访问令牌或系统里已有的 Git / SSH 凭据。
-- 内置终端、命令面板、自定义快捷键；深浅主题，中英文界面。
+- 本地仓库的打开、克隆与初始化；通过 SSH 访问和管理远程仓库；支持最近访问、收藏及多仓库同时打开。
+- 提交历史图、分支与标签标识、提交搜索、文件差异、文件历史及逐行归属查询。
+- 暂存与取消暂存、提交、修改最近一次提交；未跟踪文件可忽略或批量删除，删除前会确认。
+- 分支的创建、切换、重命名与删除，包括从 HEAD 创建分支和创建孤立分支；支持合并、变基、重置、还原、拣选及提交信息编辑。
+- Fetch、Pull、Push；首次推送自动设置上游分支；冲突解决支持选择版本或手动编辑。
+- 标签与贮藏的创建、推送、应用、恢复及删除。
+- GitHub 设备授权登录、多账号管理；支持个人访问令牌及系统已有的 Git / SSH 凭据。
+- 内置终端、命令面板与可自定义快捷键；提供深浅主题及中英文界面。
 
-## 下载并开始用
+## 安装
 
-从 [GitHub Releases](https://github.com/xiangao0904/RepoWeft/releases/latest) 下载 `RepoWeft_0.1.0_x64-setup.exe` 安装。电脑里需要装 [Git for Windows](https://gitforwindows.org/)，终端里能跑 `git --version` 就行；WebView2 由安装程序处理。旁边的 `.sig` 和 `latest.json` 是自动更新用的，不用手动下载。
+从 [GitHub Releases](https://github.com/xiangao0904/RepoWeft/releases/latest) 下载 `RepoWeft_0.1.0_x64-setup.exe` 并安装。运行前需安装 [Git for Windows](https://gitforwindows.org/)，并确认 `git --version` 可用；WebView2 运行时由安装程序按需安装。发布包中的 `.sig` 与 `latest.json` 用于自动更新，无需手动处理。
 
-打开后选“打开仓库”“克隆仓库”或“初始化仓库”即可。要用 SSH 管理远程仓库，本机能跑 `ssh`、服务器装了 Git 就可以，具体配置在应用的服务器页面里。私有仓库先在账号菜单登录，并安装 RepoWeft GitHub App，或者换成其他适合该仓库的凭据方式。
+首次启动后可选择打开、克隆或初始化仓库。通过 SSH 管理远程仓库时，本机需具备 `ssh` 客户端，目标服务器需安装 Git；服务器配置参见应用内的服务器页面。访问 GitHub 私有仓库时，可在账号菜单中登录并安装 RepoWeft GitHub App，或配置其他适用的凭据。
 
-## 自己编译
+## 从源码构建
 
-需要 Node.js 24、pnpm 11、Rust stable，以及对应平台的 [Tauri 开发环境](https://v2.tauri.app/start/prerequisites/)。Windows 还要装 Microsoft C++ Build Tools 和 WebView2。
+环境要求：Node.js 24、pnpm 11、Rust stable，以及对应平台的 [Tauri 开发环境](https://v2.tauri.app/start/prerequisites/)。Windows 开发另需 Microsoft C++ Build Tools 与 WebView2。
 
 ```powershell
 git clone https://github.com/xiangao0904/RepoWeft.git
@@ -43,9 +43,9 @@ pnpm install --frozen-lockfile
 pnpm tauri dev
 ```
 
-只想看界面可以跑 `pnpm dev`，但浏览器里执行不了真正的 Git 操作。要生成可执行文件用 `pnpm desktop:build`，它不打包安装包，产物通常在 `src-tauri/target/release/repoweft.exe`。
+`pnpm dev` 仅启动前端预览，无法执行桌面端 Git 操作。`pnpm desktop:build` 生成可执行文件但不打包安装包，Windows 下产物通常位于 `src-tauri/target/release/repoweft.exe`。
 
-跑测试：
+测试命令：
 
 ```powershell
 pnpm build
@@ -55,10 +55,10 @@ cargo test --manifest-path src-tauri/Cargo.toml --lib
 
 ## 更新
 
-在 **设置 → 关于与更新** 里可以手动检查；启动检查默认开着，失败时静默跳过，不挡启动。发现新版本后可以看说明、稍后再说或跳过，下载并验签通过后才由你确认重启安装。安装前记得结束 Git 操作并关掉终端。自动更新需要能访问 GitHub Releases，也可以随时去 Releases 页面手动下载。
+在“设置 → 关于与更新”中可手动检查更新。启动自动检查默认启用，网络不可用时会静默跳过。更新包经签名校验后需用户确认才会重启安装，安装前应结束 Git 操作并关闭终端。自动更新依赖对 GitHub Releases 的访问，也可手动下载安装包升级。
 
-## 还没做的
+## 已知限制
 
-v0.1.0 主要覆盖常用 Git 流程：完整的交互式变基编排、按行或按块暂存、子模块与 Git LFS、GitHub PR / Issue 界面都还没有。更复杂的操作可以用内置终端。正式安装包目前也只有 Windows x64。
+v0.1.0 仅覆盖基础 Git 工作流，尚不支持完整的交互式变基编排、按行或按块暂存、子模块与 Git LFS 管理，以及 GitHub Pull Request / Issue 管理界面。复杂操作可通过内置终端完成。正式安装包目前仅提供 Windows x64 版本。
 
-反馈问题时请带上应用版本、操作系统、操作步骤和实际结果；截图或日志里记得抹掉令牌、密码等凭据。
+提交问题请提供应用版本、操作系统、复现步骤与实际结果；截图或日志中的令牌、密码等凭据信息请先移除。
