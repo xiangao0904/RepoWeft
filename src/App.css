@@ -4097,11 +4097,6 @@ textarea,
 .shortcut-heading {
   justify-content: space-between;
 }
-.shortcut-description {
-  color: var(--muted);
-  line-height: 1.7;
-  font-size: 12px;
-}
 .shortcut-search {
   width: 100%;
 }

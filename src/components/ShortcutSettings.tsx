@@ -60,7 +60,6 @@ export function ShortcutSettings({
           {t("shortcutResetAll")}
         </button>
       </div>
-      <p className="shortcut-description">{t("shortcutDescription")}</p>
       <input
         className="shortcut-search"
         type="search"

@@ -9,8 +9,6 @@ export const en = {
   shortcutPreviousRepository: "Previous repository",
   shortcutCloseRepository: "Close repository",
   shortcutSearch: "Search keyboard shortcuts",
-  shortcutDescription:
-    "Click a binding and press a key combination. Changes are saved automatically. Shortcuts pause while typing or using a dialog; the command menu remains available in text fields, and the commit shortcut works in the commit form. The terminal keeps its own keys except the terminal toggle.",
   shortcutRecord: "Press keys…",
   shortcutRecordHint: "Press Escape to cancel. Tab moves to the next control.",
   shortcutUnassigned: "Unassigned",
@@ -195,7 +193,7 @@ export const en = {
   accountWithToken: "Connect with a personal access token",
   accountManageAccess: "Manage repository access",
   accountInstallationHint:
-    "Install the RepoWeft GitHub App on the repositories you need. Private organization repositories may require administrator approval and an active SSO session.",
+    "Install the RepoWeft GitHub App on the repositories you need.",
   accountIdentityHint:
     "This selects GitHub credentials only. Commit author and SSH keys remain separately configured.",
   repositoryAccount: "Repository GitHub account",
@@ -490,8 +488,6 @@ export const zh: Record<MessageKey, string> = {
   shortcutPreviousRepository: "上一个仓库",
   shortcutCloseRepository: "关闭仓库",
   shortcutSearch: "搜索快捷键",
-  shortcutDescription:
-    "点击快捷键后按下新的组合键，修改会自动保存。输入文字或打开弹窗时暂停快捷键，文本框内仍可打开命令菜单，提交表单内可使用提交快捷键。终端保留自身按键，仅响应终端切换快捷键。",
   shortcutRecord: "请按下组合键…",
   shortcutRecordHint: "按 Escape 取消，按 Tab 移到下一个控件。",
   shortcutUnassigned: "未设置",
@@ -665,7 +661,7 @@ export const zh: Record<MessageKey, string> = {
   accountWithToken: "使用个人访问令牌连接",
   accountManageAccess: "管理仓库访问权限",
   accountInstallationHint:
-    "请将 RepoWeft GitHub App 安装到需要访问的仓库。组织的私有仓库可能还需要管理员批准和有效的 SSO 会话。",
+    "请将 RepoWeft GitHub App 安装到需要访问的仓库。",
   accountIdentityHint:
     "此选项仅选择 GitHub 凭据。提交作者和 SSH 密钥分别配置。",
   repositoryAccount: "仓库使用的 GitHub 账号",
