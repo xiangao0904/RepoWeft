@@ -38,6 +38,7 @@
     "createUpdaterArtifacts": true,
     "windows": {
       "nsis": {
+        "installerIcon": "icons/icon.ico",
         "installerHooks": "installer/git-hooks.nsh"
       }
     }
