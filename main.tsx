@@ -16,7 +16,7 @@ const copy = {
     lead: "Git, ",
     title: "wherever you work.",
     desc: "Bring your local repositories and remote SSH workspaces together in one desktop app.",
-    explore: "Explore the workspace",
+    getStarted: "Get started",
     source: "View on GitHub",
     preview: "Workspace preview",
     alt: "RepoWeft showing the commit graph and details for the video-editing demo repository",
@@ -53,7 +53,7 @@ const copy = {
     lead: "随时随地，",
     title: "用 Git 协作。",
     desc: "在同一个桌面应用里，管理本地 Git 仓库和通过 SSH 连接的远程仓库。",
-    explore: "看看工作区",
+    getStarted: "开始使用",
     source: "在 GitHub 查看",
     preview: "工作区预览",
     alt: "RepoWeft 中 video-editing 演示仓库的提交图和提交详情",
@@ -170,8 +170,8 @@ function App() {
             </h1>
             <p>{t.desc}</p>
             <div className="actions">
-              <a className="primary" href="#workspace">
-                {t.explore}
+              <a className="primary" href={`${repo}/releases/latest`}>
+                {t.getStarted}
               </a>
               <a className="secondary" href={repo}>
                 <img src={github} alt="" />

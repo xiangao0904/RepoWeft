@@ -15,7 +15,7 @@
   --text: #e9e8f0;
   --muted: #aaa9b8;
   --accent: #ac92ee;
-  --width: min(1180px, 90vw);
+  --width: min(1440px, 92vw);
   font-family: "DM Sans", "Segoe UI", "Microsoft YaHei", sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -125,7 +125,7 @@ nav {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding-bottom: 27px;
+  padding-bottom: clamp(32px, 4vw, 60px);
   background: radial-gradient(ellipse at 50% 65%, #292339 0, transparent 64%);
 }
 .threads {
@@ -138,7 +138,7 @@ nav {
 }
 .hero {
   text-align: center;
-  padding: 46px 20px 34px;
+  padding: clamp(52px, 5vw, 80px) 20px clamp(40px, 4vw, 64px);
 }
 .eyebrow {
   justify-content: center;
@@ -203,7 +203,7 @@ h1 span,
   filter: invert(1);
 }
 figure {
-  width: min(1040px, 84vw);
+  width: min(1320px, 90vw);
   margin: auto;
   border-radius: 12px;
   background: var(--surface);
@@ -293,7 +293,7 @@ article p {
   display: flex;
   align-items: center;
   gap: 4%;
-  padding: 38px 0;
+  padding: clamp(44px, 5vw, 76px) 0;
 }
 .summary h2 {
   font-size: clamp(1.65rem, 2.7vw, 2.5rem);
@@ -339,6 +339,17 @@ footer small {
   margin-left: auto;
   gap: 7px;
   font-size: 0.9rem;
+}
+:lang(zh-CN):is(h1, .summary h2, article h2, .eyebrow, figcaption) {
+  letter-spacing: normal;
+}
+h1:lang(zh-CN) {
+  font-size: clamp(2.1rem, 4.2vw, 4.2rem);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.hero p:lang(zh-CN), article p:lang(zh-CN) {
+  line-height: 1.75;
 }
 @media (max-width: 900px) {
   article {
