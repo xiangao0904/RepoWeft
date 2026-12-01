@@ -62,6 +62,10 @@ export const en = {
   theirsVersion: "Theirs",
   useVersion: "Use this version",
   manualMerge: "Combine versions manually",
+  pushChooseRemote: "Choose a remote to publish {branch} and set its upstream.",
+  pushRemoteMissing: "Add a remote repository before pushing this branch.",
+  pushBranchRequired: "Switch to a branch before pushing.",
+  pushCommitRequired: "Create the first commit before pushing this branch.",
   publishBranch: "Publish current branch",
   amend: "Amend latest commit with staged changes",
   amendWarning:
@@ -553,6 +557,10 @@ export const zh: Record<MessageKey, string> = {
   theirsVersion: "对方版本",
   useVersion: "采用此版本",
   manualMerge: "手动合并双方内容",
+  pushChooseRemote: "请选择远程仓库，发布分支 {branch} 并设置上游。",
+  pushRemoteMissing: "请先添加远程仓库，再推送此分支。",
+  pushBranchRequired: "请先切换到一个分支，再进行推送。",
+  pushCommitRequired: "请先创建首次提交，再推送此分支。",
   publishBranch: "发布当前分支",
   amend: "用暂存的改动修改最新提交",
   amendWarning:
@@ -1005,6 +1013,12 @@ export function errorText(
       return t("accountNetworkFailed");
     case "ACCOUNT_NOT_FOUND":
       return t("accountNotFound");
+    case "PUSH_REMOTE_MISSING":
+      return t("pushRemoteMissing");
+    case "PUSH_BRANCH_REQUIRED":
+      return t("pushBranchRequired");
+    case "PUSH_COMMIT_REQUIRED":
+      return t("pushCommitRequired");
     case "ACCOUNT_LIMIT":
       return t("accountLimit");
     case "ACCOUNT_DESKTOP_ONLY":

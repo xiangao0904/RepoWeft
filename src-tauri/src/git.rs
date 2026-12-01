@@ -860,7 +860,39 @@ fn execute_action(location: &Location, action: Action) -> Result<String, String>
         }
         "fetch" => git(location, &["fetch", "--all", "--prune", "--tags"]),
         "pull" => git(location, &["pull", "--ff-only"]),
-        "push" => git(location, &["push"]),
+        "push" => {
+            let branch = git(location, &["symbolic-ref", "--short", "HEAD"])
+                .map_err(|_| "PUSH_BRANCH_REQUIRED".to_owned())?;
+            commit_target(location, "HEAD").map_err(|_| "PUSH_COMMIT_REQUIRED".to_owned())?;
+            let upstream = git(
+                location,
+                &[
+                    "for-each-ref",
+                    "--format=%(upstream)",
+                    &format!("refs/heads/{}", branch.trim()),
+                ],
+            )?;
+            if !upstream.trim().is_empty() {
+                return git(location, &["push"]);
+            }
+            let remotes = git(location, &["remote"])?;
+            let remotes: Vec<_> = remotes.lines().filter(|r| !r.is_empty()).collect();
+            let remote = match remotes.as_slice() {
+                [] => return Err("PUSH_REMOTE_MISSING".into()),
+                [remote] => *remote,
+                _ => return Err("PUSH_REMOTE_REQUIRED".into()),
+            };
+            git(
+                location,
+                &[
+                    "push",
+                    "--set-upstream",
+                    "--",
+                    remote,
+                    &format!("HEAD:refs/heads/{}", branch.trim()),
+                ],
+            )
+        }
         "publishBranch" => {
             let branch = git(location, &["symbolic-ref", "--short", "HEAD"])?;
             git(
@@ -1926,6 +1958,63 @@ mod tests {
         run_action(&loc, "commit", "Detached commit", "", &[], true).unwrap();
         assert_eq!(commit_count(&loc, false).unwrap(), 1508);
         assert_eq!(commit_count(&loc, true).unwrap(), 1506);
+    }
+    #[test]
+    fn first_push_sets_upstream_and_requires_remote_choice_when_ambiguous() {
+        let (_dir, loc) = workflow_repo();
+        assert_eq!(
+            run_action(&loc, "push", "", "", &[], false).unwrap_err(),
+            "PUSH_COMMIT_REQUIRED"
+        );
+        run_action(&loc, "commit", "initial", "", &[], true).unwrap();
+        assert_eq!(
+            run_action(&loc, "push", "", "", &[], false).unwrap_err(),
+            "PUSH_REMOTE_MISSING"
+        );
+        let remote = tempfile::tempdir().unwrap();
+        let mut init = Command::new("git");
+        init.args(["init", "--bare", remote.path().to_str().unwrap()]);
+        output(init, 30).unwrap();
+        git(
+            &loc,
+            &["remote", "add", "origin", remote.path().to_str().unwrap()],
+        )
+        .unwrap();
+        run_action(&loc, "push", "", "", &[], false).unwrap();
+        assert_eq!(
+            git(&loc, &["rev-parse", "--abbrev-ref", "@{upstream}"])
+                .unwrap()
+                .trim(),
+            "origin/main"
+        );
+        run_action(&loc, "commit", "second", "", &[], true).unwrap();
+        run_action(&loc, "push", "", "", &[], false).unwrap();
+        assert_eq!(
+            commit_target(&loc, "origin/main").unwrap(),
+            commit_target(&loc, "HEAD").unwrap()
+        );
+        git(
+            &loc,
+            &["remote", "add", "backup", remote.path().to_str().unwrap()],
+        )
+        .unwrap();
+        run_action(&loc, "createBranch", "page", "", &[], false).unwrap();
+        assert_eq!(
+            run_action(&loc, "push", "", "", &[], false).unwrap_err(),
+            "PUSH_REMOTE_REQUIRED"
+        );
+        run_action(&loc, "publishBranch", "backup", "", &[], false).unwrap();
+        assert_eq!(
+            git(&loc, &["rev-parse", "--abbrev-ref", "@{upstream}"])
+                .unwrap()
+                .trim(),
+            "backup/page"
+        );
+        git(&loc, &["checkout", "--detach", "HEAD"]).unwrap();
+        assert_eq!(
+            run_action(&loc, "push", "", "", &[], false).unwrap_err(),
+            "PUSH_BRANCH_REQUIRED"
+        );
     }
     #[test]
     fn file_menu_actions_scope_stash_ignore_and_delete() {

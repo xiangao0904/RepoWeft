@@ -63,7 +63,7 @@ import type {
   Snapshot,
   SSHHost,
 } from "./types";
-import { Brand, Splitter } from "./components/ui";
+import { Brand, Splitter, Modal } from "./components/ui";
 import {
   Home,
   Workspaces,
@@ -127,6 +127,15 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [auth, setAuth] = useState<AuthRequest | null>(null);
+  const [pushRemote, setPushRemote] = useState<{
+    repoId: string;
+    branch: string;
+    remote: string;
+  } | null>(null);
+  useEffect(() => {
+    setPushRemote(null);
+  }, [repo?.id, data?.branch]);
+
   const [toast, setToast] = useState<{
     message: string;
     error: boolean;
@@ -323,6 +332,14 @@ export default function App() {
       return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      if (message === "PUSH_REMOTE_REQUIRED") {
+        setPushRemote({
+          repoId: repo.id,
+          branch: data?.branch ?? "",
+          remote: data?.remotes[0]?.name ?? "",
+        });
+        return false;
+      }
       const display =
         message === "DEMO_UNAVAILABLE"
           ? t("unavailableDemo")
@@ -976,6 +993,60 @@ export default function App() {
               bindings={bindings}
               commandContext={commandContext}
             />
+          )}
+          {pushRemote && pushRemote.repoId === repo?.id && (
+            <Modal
+              title={t("publishBranch")}
+              onClose={() => {
+                if (!busy) setPushRemote(null);
+              }}
+            >
+              <form
+                className="modal-content"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (busy || !pushRemote.remote) return;
+                  void action({
+                    kind: "publishBranch",
+                    value: pushRemote.remote,
+                  }).then((ok) => {
+                    if (ok) setPushRemote(null);
+                  });
+                }}
+              >
+                <p>
+                  {t("pushChooseRemote").replace("{branch}", pushRemote.branch)}
+                </p>
+                <label>
+                  {t("remotes")}
+                  <select
+                    autoFocus
+                    disabled={busy}
+                    value={pushRemote.remote}
+                    onChange={(event) =>
+                      setPushRemote({
+                        ...pushRemote,
+                        remote: event.target.value,
+                      })
+                    }
+                  >
+                    {data?.remotes.map((remote) => (
+                      <option key={remote.name} value={remote.name}>
+                        {remote.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <footer>
+                  <button
+                    className="primary-button"
+                    disabled={busy || !pushRemote.remote}
+                  >
+                    {t("publishBranch")}
+                  </button>
+                </footer>
+              </form>
+            </Modal>
           )}
           {auth && (
             <AuthDialog
