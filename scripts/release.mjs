@@ -3,7 +3,12 @@ import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { access } from "node:fs/promises";
-import { applyVersion, parseVersion, validateSignature } from "./release-lib.mjs";
+import { publishRelease, releaseCommand } from "./publish-lib.mjs";
+import {
+  applyVersion,
+  parseVersion,
+  validateSignature,
+} from "./release-lib.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const usage = `Usage: node scripts/release.mjs <version> [options]
@@ -11,6 +16,8 @@ const usage = `Usage: node scripts/release.mjs <version> [options]
 Options:
   --key-file <path>  Read the updater signing key from a local file.
   --reuse-built      Reuse an existing signed NSIS installer instead of building.
+  --publish          Publish to GitHub after packaging (requires committed, pushed source).
+  --draft            Upload as a draft instead of publishing.
   --help             Show this message.
 
 The signing key can also be provided through TAURI_SIGNING_PRIVATE_KEY.
@@ -21,10 +28,17 @@ function parseArgs(argv) {
   let version;
   let keyFile;
   let reuseBuilt = false;
+  let publish = false;
+  let draft = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--help") return { help: true };
-    if (arg === "--reuse-built") {
+    if (arg === "--publish") {
+      publish = true;
+    } else if (arg === "--draft") {
+      draft = true;
+      publish = true;
+    } else if (arg === "--reuse-built") {
       reuseBuilt = true;
     } else if (arg === "--key-file") {
       keyFile = argv[++i];
@@ -40,7 +54,13 @@ function parseArgs(argv) {
     }
   }
   if (!version) throw new Error("A version is required.");
-  return { version: parseVersion(version), keyFile, reuseBuilt };
+  return {
+    version: parseVersion(version),
+    keyFile,
+    reuseBuilt,
+    publish,
+    draft,
+  };
 }
 
 async function run(command, args, options = {}) {
@@ -48,13 +68,14 @@ async function run(command, args, options = {}) {
     const child = spawn(command, args, {
       cwd: root,
       stdio: "inherit",
-      shell: process.platform === "win32",
+      shell: false,
       ...options,
     });
     child.on("error", reject);
     child.on("close", (code) => {
       if (code === 0) resolve();
-      else reject(new Error(`${command} ${args.join(" ")} exited with ${code}.`));
+      else
+        reject(new Error(`${command} ${args.join(" ")} exited with ${code}.`));
     });
   });
 }
@@ -85,7 +106,13 @@ async function main() {
     return;
   }
 
-  const { version, keyFile, reuseBuilt } = args;
+  const { version, keyFile, reuseBuilt, publish, draft } = args;
+  if (publish)
+    await releaseCommand(
+      "gh",
+      ["auth", "status", "--hostname", "github.com"],
+      root,
+    );
   const installer = `RepoWeft_${version}_x64-setup.exe`;
   const bundle = path.join(root, "src-tauri/target/release/bundle/nsis");
   const staged = path.join(root, "release", `v${version}`);
@@ -107,7 +134,10 @@ async function main() {
   console.log(`Updated project files to v${version}.`);
 
   if (reuseBuilt) {
-    const candidates = [path.join(bundle, installer), path.join(staged, installer)];
+    const candidates = [
+      path.join(bundle, installer),
+      path.join(staged, installer),
+    ];
     let source;
     for (const candidate of candidates) {
       if (await exists(candidate)) {
@@ -118,7 +148,10 @@ async function main() {
     if (!source) {
       throw new Error(`No signed installer found for v${version}.`);
     }
-    const signature = await readFile(path.join(source, `${installer}.sig`), "utf8");
+    const signature = await readFile(
+      path.join(source, `${installer}.sig`),
+      "utf8",
+    );
     const artifact = await readFile(path.join(source, installer));
     const config = JSON.parse(
       await readFile(path.join(root, "src-tauri/tauri.conf.json"), "utf8"),
@@ -132,7 +165,16 @@ async function main() {
     );
     console.log(`Reusing the signed installer from ${source}.`);
   } else {
-    await run("pnpm", ["tauri", "build"], { env });
+    await run(
+      process.execPath,
+      [
+        path.join(root, "node_modules/@tauri-apps/cli/tauri.js"),
+        "build",
+        "--bundles",
+        "nsis",
+      ],
+      { env },
+    );
   }
 
   await run(process.execPath, [path.join(root, "scripts/prepare-release.mjs")]);
@@ -143,6 +185,10 @@ async function main() {
     `Upload ${installer}, ${installer}.sig and latest.json to the v${version} GitHub Release.`,
   );
   console.log("Use release-notes.md as the release description.");
+  if (publish) {
+    const result = await publishRelease(root, version, { draft });
+    console.log(`${result.draft ? "Draft ready" : "Published"}: ${result.url}`);
+  }
 }
 
 main().catch((error) => {

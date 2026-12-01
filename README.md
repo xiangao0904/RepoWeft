@@ -61,6 +61,14 @@ pnpm release:pack 0.1.0
 
 The command updates the version in the project files, builds and signs the installer, and writes the upload set to `release/v0.1.0`. Upload the installer, its `.sig` file and `latest.json` to the GitHub Release, using `release-notes.md` as the description. You can pass `--key-file .\repoweft.key` instead of the environment variable, or `--reuse-built` to package an installer that has already been signed.
 
+Install [GitHub CLI](https://cli.github.com/) and run `gh auth login` once. After packaging, commit and push the matching source, then publish with:
+
+```powershell
+pnpm release:publish 0.1.0
+```
+
+The script reads `release-notes.md`, uploads the installer, signature, update manifest and checksums, then publishes the release as latest. Use `--draft` to keep a draft. Failed uploads leave a draft that can be retried; published releases are never overwritten. `release:pack` also accepts `--publish` or `--draft` when the version files are already committed and pushed.
+
 ## Updates
 
 Use **Settings → About & Updates** to check for updates manually. Automatic checks on startup are enabled by default and fail silently when the network is unavailable. An update is installed only after its signature has been verified and you confirm the restart; finish any Git operations and close the terminal first. Automatic updates require access to GitHub Releases, but installers can always be downloaded manually.
