@@ -2,6 +2,7 @@ import { readFile, mkdir, copyFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { validateSignature } from "./release-lib.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const read = (name) => readFile(path.join(root, name), "utf8");
@@ -30,15 +31,7 @@ const output = path.join(root, "release", `v${version}`);
 const signature = (
   await readFile(path.join(source, `${installer}.sig`), "utf8")
 ).trim();
-const decoded = Buffer.from(signature, "base64").toString("utf8");
-if (
-  !decoded.startsWith("untrusted comment:") ||
-  !decoded.includes("\ntrusted comment:")
-) {
-  throw new Error(
-    "The updater signature is missing or malformed. Build a signed installer first.",
-  );
-}
+validateSignature(signature, installer, version);
 const notes = await read(`docs/releases/v${version}.md`);
 await mkdir(output, { recursive: true });
 await copyFile(path.join(source, installer), path.join(output, installer));

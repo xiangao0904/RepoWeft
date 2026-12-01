@@ -1,0 +1,141 @@
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { spawn } from "node:child_process";
+import path from "node:path";
+import { access } from "node:fs/promises";
+import { applyVersion, parseVersion, validateSignature } from "./release-lib.mjs";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const usage = `Usage: node scripts/release.mjs <version> [options]
+
+Options:
+  --key-file <path>  Read the updater signing key from a local file.
+  --reuse-built      Reuse an existing signed NSIS installer instead of building.
+  --help             Show this message.
+
+The signing key can also be provided through TAURI_SIGNING_PRIVATE_KEY.
+TAURI_SIGNING_PRIVATE_KEY_PASSWORD is passed through when set.
+`;
+
+function parseArgs(argv) {
+  let version;
+  let keyFile;
+  let reuseBuilt = false;
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === "--help") return { help: true };
+    if (arg === "--reuse-built") {
+      reuseBuilt = true;
+    } else if (arg === "--key-file") {
+      keyFile = argv[++i];
+      if (!keyFile) throw new Error("--key-file needs a path.");
+    } else if (arg.startsWith("--key-file=")) {
+      keyFile = arg.slice("--key-file=".length);
+    } else if (arg.startsWith("-")) {
+      throw new Error(`Unknown option: ${arg}`);
+    } else if (version) {
+      throw new Error("Only one version can be given.");
+    } else {
+      version = arg;
+    }
+  }
+  if (!version) throw new Error("A version is required.");
+  return { version: parseVersion(version), keyFile, reuseBuilt };
+}
+
+async function run(command, args, options = {}) {
+  await new Promise((resolve, reject) => {
+    const child = spawn(command, args, {
+      cwd: root,
+      stdio: "inherit",
+      shell: process.platform === "win32",
+      ...options,
+    });
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`${command} ${args.join(" ")} exited with ${code}.`));
+    });
+  });
+}
+
+async function exists(file) {
+  try {
+    await access(file);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function signingEnv(keyFile) {
+  const env = { ...process.env };
+  if (keyFile) {
+    env.TAURI_SIGNING_PRIVATE_KEY = (
+      await readFile(path.resolve(keyFile), "utf8")
+    ).trim();
+  }
+  return env;
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  if (args.help) {
+    process.stdout.write(usage);
+    return;
+  }
+
+  const { version, keyFile, reuseBuilt } = args;
+  const installer = `RepoWeft_${version}_x64-setup.exe`;
+  const bundle = path.join(root, "src-tauri/target/release/bundle/nsis");
+  const staged = path.join(root, "release", `v${version}`);
+
+  const env = await signingEnv(keyFile);
+  if (!reuseBuilt && !env.TAURI_SIGNING_PRIVATE_KEY) {
+    throw new Error(
+      "No updater signing key found. Set TAURI_SIGNING_PRIVATE_KEY or pass --key-file <path>.",
+    );
+  }
+
+  await readFile(path.join(root, `docs/releases/v${version}.md`)).catch(() => {
+    throw new Error(
+      `Add docs/releases/v${version}.md before packaging v${version}.`,
+    );
+  });
+
+  await applyVersion(root, version);
+  console.log(`Updated project files to v${version}.`);
+
+  if (reuseBuilt) {
+    const candidates = [path.join(bundle, installer), path.join(staged, installer)];
+    let source;
+    for (const candidate of candidates) {
+      if (await exists(candidate)) {
+        source = path.dirname(candidate);
+        break;
+      }
+    }
+    if (!source) {
+      throw new Error(`No signed installer found for v${version}.`);
+    }
+    const signature = await readFile(path.join(source, `${installer}.sig`), "utf8");
+    validateSignature(signature, installer, version);
+    console.log(`Reusing the signed installer from ${source}.`);
+  } else {
+    await run("pnpm", ["tauri", "build"], { env });
+  }
+
+  await run(process.execPath, [path.join(root, "scripts/prepare-release.mjs")]);
+
+  const output = path.relative(root, staged);
+  console.log(`\nRelease package is ready in ${output}.`);
+  console.log(
+    `Upload ${installer}, ${installer}.sig and latest.json to the v${version} GitHub Release.`,
+  );
+  console.log("Use release-notes.md as the release description.");
+}
+
+main().catch((error) => {
+  console.error(`Release failed: ${error.message}`);
+  process.exitCode = 1;
+});

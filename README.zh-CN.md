@@ -50,6 +50,17 @@ pnpm test
 cargo test --manifest-path src-tauri/Cargo.toml --lib
 ```
 
+## 打包发行版
+
+先添加 `docs/releases/vX.Y.Z.md`，提供更新签名私钥，然后运行：
+
+```powershell
+$env:TAURI_SIGNING_PRIVATE_KEY = Get-Content .\repoweft.key -Raw
+pnpm release:pack 0.1.0
+```
+
+命令会更新项目文件中的版本号，构建并签名安装包，再把待上传文件整理到 `release/v0.1.0`。将安装包、`.sig` 文件和 `latest.json` 上传到 GitHub Release，并用 `release-notes.md` 作为说明。也可以改用 `--key-file .\repoweft.key` 指定私钥，或用 `--reuse-built` 打包已经签名好的安装包。
+
 ## 更新
 
 在“设置 → 关于与更新”中可手动检查更新。启动自动检查默认启用，网络不可用时会静默跳过。更新包经签名校验后需用户确认才会重启安装，安装前应结束 Git 操作并关闭终端。自动更新依赖对 GitHub Releases 的访问，也可手动下载安装包升级。
