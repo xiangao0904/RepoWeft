@@ -10,7 +10,8 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "desktop:build": "tauri build --no-bundle"
+    "desktop:build": "tauri build --no-bundle",
+    "release:prepare": "node scripts/prepare-release.mjs"
   },
   "dependencies": {
     "@fontsource/dm-sans": "^5.3.0",

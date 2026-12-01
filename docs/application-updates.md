@@ -19,7 +19,20 @@ $env:TAURI_SIGNING_PRIVATE_KEY = Join-Path $env:LOCALAPPDATA 'RepoWeft\signing\u
 pnpm tauri build --bundles nsis
 ```
 
-## Release process
+## Manual release from a local build
+
+GitHub Actions and repository signing secrets are optional when building and signing on your own computer.
+
+1. Build the signed installer using the PowerShell command above. Keep the same private key for future releases.
+2. Add the release notes to `docs/releases/vX.Y.Z.md`, then run `pnpm release:prepare`.
+3. Open `release/vX.Y.Z/`. The script copies the installer and signature, generates `latest.json`, and prepares release notes and SHA-256 checksums. The current script prepares Windows x64 NSIS releases from the default Tauri output directory.
+4. On GitHub, create a release with the exact tag `vX.Y.Z` pointing to the corresponding committed source. Paste the contents of `release-notes.md` into the description.
+5. Upload the `.exe`, `.exe.sig`, and `latest.json` together. You may also upload `SHA256SUMS.txt`. Keep their filenames unchanged: the manifest points to the installer under this exact tag and filename.
+6. Publish as a stable release and mark it as the latest release. Download the installer once to test the published asset. A complete automatic-upgrade test needs a later signed version as well.
+
+The upload directory is ignored by Git. `pnpm release:prepare` packages existing build artifacts; run the signed build again after changing application code. It does not upload files or publish a release.
+
+## Release process with GitHub Actions
 
 1. Set the same version in `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`, and update the Cargo lockfile.
 2. Commit the version change, then push a matching `vX.Y.Z` tag when ready to release. You can also run the workflow manually.

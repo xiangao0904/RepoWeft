@@ -27,7 +27,7 @@ The diagnostic is read-only. It does not test by pushing, change GitHub settings
 
 ## Remaining parity work
 
-The implemented controls cover the core workflows above. They do not yet cover every feature in Git or other Git clients. Remaining areas include general interactive rebase plans (squash, fixup, drop, reorder and merge-preserving history edits), reflog recovery, linked worktree management, submodule/LFS management, line/hunk staging, blame, signing configuration, and hosting-provider PR/issue workflows. Reverting or cherry-picking merge commits currently requires choosing a mainline parent through the terminal.
+The implemented controls cover the core workflows above. They do not yet cover every feature in Git or other Git clients. Remaining areas include general interactive rebase plans (squash, fixup, drop, reorder and merge-preserving history edits), reflog recovery, linked worktree management, submodule/LFS management, line/hunk staging, signing configuration, and hosting-provider PR/issue workflows. Reverting or cherry-picking merge commits currently requires choosing a mainline parent through the terminal.
 
 ## Verification
 

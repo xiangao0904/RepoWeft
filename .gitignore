@@ -36,3 +36,6 @@ NUL
 
 # Update signing secrets (public key is embedded in tauri.conf.json)
 *.key
+
+# Local release upload packages
+/release/
