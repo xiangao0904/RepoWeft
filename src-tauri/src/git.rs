@@ -244,6 +244,9 @@ fn git(location: &Location, args: &[&str]) -> Result<String, String> {
                             | &"reset"
                             | &"clean"
                             | &"restore"
+                            | &"stash"
+                            | &"log"
+                            | &"blame"
                     )
                 )
             {
@@ -269,6 +272,9 @@ fn git(location: &Location, args: &[&str]) -> Result<String, String> {
                             | &"reset"
                             | &"clean"
                             | &"restore"
+                            | &"stash"
+                            | &"log"
+                            | &"blame"
                     )
                 ) {
                 "--literal-pathspecs"
@@ -877,6 +883,80 @@ fn execute_action(location: &Location, action: Action) -> Result<String, String>
                 &["commit", "--amend", "--allow-empty", "-m", &value],
             )
         }
+        "fileHistory" | "fileBlame" => {
+            if paths.len() != 1 {
+                return Err("Choose one file".into());
+            }
+            if action.kind == "fileHistory" {
+                git(
+                    location,
+                    &[
+                        "log",
+                        "-100",
+                        "--follow",
+                        "--date=iso",
+                        "--format=%h %ad %an%n%s%n",
+                        "--",
+                        &paths[0],
+                    ],
+                )
+            } else {
+                git(location, &["blame", "HEAD", "--", &paths[0]])
+            }
+        }
+        "ignoreFile" | "ignoreFileLocally" => {
+            if paths.len() != 1 {
+                return Err("Choose one file".into());
+            }
+            let path = &paths[0];
+            if path.is_empty()
+                || path.starts_with('/')
+                || path.contains(['\\', '\n', '\r', '\0'])
+                || path.split('/').any(|p| p == ".." || p == ".git")
+            {
+                return Err("Choose a repository-relative path".into());
+            }
+            let mut pattern = String::from("/");
+            for ch in path.chars() {
+                if matches!(ch, '*' | '?' | '[' | ']' | '!' | '#' | ' ') {
+                    pattern.push('\\');
+                }
+                pattern.push(ch);
+            }
+            let target = if action.kind == "ignoreFileLocally" {
+                git(location, &["rev-parse", "--git-path", "info/exclude"])?
+                    .trim()
+                    .to_owned()
+            } else {
+                ".gitignore".to_owned()
+            };
+            let content = format!("\n{pattern}\n");
+            if location.kind == "local" {
+                use std::io::Write;
+                let target = std::path::Path::new(&location.path).join(&target);
+                let mut file = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(target)
+                    .map_err(|e| e.to_string())?;
+                file.write_all(content.as_bytes())
+                    .map_err(|e| e.to_string())?;
+                Ok(String::new())
+            } else {
+                let host = location.host.as_ref().ok_or("SSH host is required")?;
+                ssh::exec(
+                    host,
+                    ssh::Mode::Session,
+                    &format!(
+                        "cd {} && printf '%s' {} >> {}",
+                        quote(&location.path),
+                        quote(&content),
+                        quote(&target)
+                    ),
+                    30,
+                )
+            }
+        }
         "discard" => {
             if paths.is_empty() {
                 return Err("Choose files to discard".into());
@@ -1117,10 +1197,17 @@ fn execute_action(location: &Location, action: Action) -> Result<String, String>
             )?;
             git(location, &["checkout-index", "--force", "--", &paths[0]])
         }
-        "stash" => git(
-            location,
-            &["stash", "push", "--include-untracked", "-m", &value],
-        ),
+        "stash" => {
+            let mut args = vec!["stash", "push", "--include-untracked"];
+            if !value.is_empty() {
+                args.extend(["-m", &value]);
+            }
+            if !paths.is_empty() {
+                args.push("--");
+                args.extend(paths.iter().map(String::as_str));
+            }
+            git(location, &args)
+        }
         "stashApply" | "stashPop" | "stashDrop" => {
             if !value.starts_with("stash@{")
                 || !value.ends_with('}')
@@ -1839,6 +1926,59 @@ mod tests {
         run_action(&loc, "commit", "Detached commit", "", &[], true).unwrap();
         assert_eq!(commit_count(&loc, false).unwrap(), 1508);
         assert_eq!(commit_count(&loc, true).unwrap(), 1506);
+    }
+    #[test]
+    fn file_menu_actions_scope_stash_ignore_and_delete() {
+        let (dir, loc) = workflow_repo();
+        for name in ["[one].txt", "two.txt", "o.txt"] {
+            std::fs::write(dir.path().join(name), "base").unwrap();
+        }
+        run_action(
+            &loc,
+            "stage",
+            "",
+            "",
+            &["[one].txt", "two.txt", "o.txt"],
+            false,
+        )
+        .unwrap();
+        run_action(&loc, "commit", "initial", "", &[], false).unwrap();
+        for name in ["[one].txt", "two.txt", "o.txt"] {
+            std::fs::write(dir.path().join(name), "edited").unwrap();
+        }
+        run_action(&loc, "stash", "", "", &["[one].txt"], false).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("[one].txt")).unwrap(),
+            "base"
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("two.txt")).unwrap(),
+            "edited"
+        );
+        assert!(
+            run_action(&loc, "fileHistory", "", "", &["[one].txt"], false)
+                .unwrap()
+                .contains("initial")
+        );
+        assert!(
+            run_action(&loc, "fileBlame", "", "", &["[one].txt"], false)
+                .unwrap()
+                .contains("base")
+        );
+        std::fs::write(dir.path().join("[draft].txt"), "keep").unwrap();
+        std::fs::write(dir.path().join("d.txt"), "keep").unwrap();
+        run_action(&loc, "ignoreFile", "", "", &["[draft].txt"], false).unwrap();
+        assert!(git(&loc, &["check-ignore", "--", "[draft].txt"]).is_ok());
+        assert!(git(&loc, &["check-ignore", "--", "d.txt"]).is_err());
+        run_action(&loc, "ignoreFileLocally", "", "", &["d.txt"], false).unwrap();
+        assert!(git(&loc, &["check-ignore", "--", "d.txt"]).is_ok());
+        assert!(run_action(&loc, "ignoreFile", "", "", &["../outside"], false).is_err());
+        std::fs::write(dir.path().join("delete.txt"), "remove").unwrap();
+        std::fs::write(dir.path().join("other.txt"), "keep").unwrap();
+        run_action(&loc, "discard", "", "untracked", &["delete.txt"], false).unwrap();
+        assert!(!dir.path().join("delete.txt").exists());
+        assert!(dir.path().join("other.txt").exists());
+        assert!(dir.path().join("[draft].txt").exists());
     }
     #[test]
     fn branch_creation_from_head_and_orphan_preserves_files() {

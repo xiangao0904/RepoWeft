@@ -4172,3 +4172,15 @@ textarea,
   padding: 20px;
   color: var(--muted);
 }
+
+.commit-context-menu .context-menu-danger {
+  color: var(--red);
+}
+.file-info-output {
+  padding: 16px;
+  margin: 0;
+  max-height: 65vh;
+  overflow: auto;
+  white-space: pre;
+  font-size: 12px;
+}

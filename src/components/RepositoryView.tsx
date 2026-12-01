@@ -1,3 +1,5 @@
+import { openPath, revealItemInDir } from "@tauri-apps/plugin-opener";
+import { FileContextMenu } from "./FileContextMenu";
 import { VirtualList, VirtualDiff } from "./VirtualList";
 import { appendHistory } from "../lib/windowing";
 import { isReadCancelled } from "../lib/requests";
@@ -1003,6 +1005,20 @@ function Changes({
     staged: boolean;
   } | null>(null);
   const [conflictPath, setConflictPath] = useState<string | null>(null);
+  const [fileMenu, setFileMenu] = useState<{
+    x: number;
+    y: number;
+    file?: FileChange;
+    staged: boolean;
+  } | null>(null);
+  const [fileInfo, setFileInfo] = useState<{
+    title: string;
+    text: string;
+  } | null>(null);
+  useEffect(() => {
+    setFileMenu(null);
+  }, [data.files]);
+
   const [amend, setAmend] = useState(false);
   const [allowEmpty, setAllowEmpty] = useState(false);
   const [summary, setSummary] = useState("");
@@ -1036,9 +1052,197 @@ function Changes({
   useEffect(() => {
     setSelected(null);
   }, [data.files]);
+  const filePaths = (files: FileChange[]) => [
+    ...new Set(
+      files.flatMap((f) => [
+        f.path,
+        ...(f.originalPath ? [f.originalPath] : []),
+      ]),
+    ),
+  ];
+  function previewFile(f: FileChange, isStaged: boolean) {
+    if (f.index === "?" && f.path.endsWith("/")) {
+      void onExpandUntracked();
+      return;
+    }
+    setSelected({ file: f, staged: isStaged });
+    onPreview?.(f.path, isStaged, f.index === "?");
+  }
+  function menuGroups() {
+    if (!fileMenu) return [];
+    const f = fileMenu.file;
+    const isStaged = fileMenu.staged;
+    const untracked = f?.index === "?";
+    type Item = {
+      label: string;
+      disabled?: boolean;
+      danger?: boolean;
+      run: () => void;
+    };
+    const item = (
+      label: MessageKey,
+      run: () => void,
+      disabled = false,
+      danger = false,
+    ): Item => ({ label: t(label), run, disabled, danger });
+    const groups: Item[][] = [];
+    if (f) {
+      groups.push([
+        item(isStaged ? "unstage" : "stage", () => {
+          void onAction({
+            kind: isStaged ? "unstage" : "stage",
+            paths: filePaths([f]),
+          });
+        }),
+        ...(!untracked
+          ? [item("viewFileDiff", () => previewFile(f, isStaged))]
+          : []),
+      ]);
+      const local = repo.location.kind === "local" && !repo.demo;
+      const absolute = `${repo.location.path.replace(/[\\/]+$/, "")}/${f.path}`;
+      const open = async (reveal: boolean) => {
+        try {
+          if (reveal) await revealItemInDir(absolute);
+          else await openPath(absolute);
+        } catch (error) {
+          notify(errorText(error, t), true);
+        }
+      };
+      groups.push([
+        item(
+          "openFile",
+          () => {
+            void open(false);
+          },
+          !local || (isStaged ? f.index : f.worktree) === "D",
+        ),
+        item(
+          "revealFile",
+          () => {
+            void open(true);
+          },
+          !local,
+        ),
+        ...(!untracked
+          ? (["fileHistory", "fileBlame"] as const).map((kind) =>
+              item(
+                kind,
+                () => {
+                  void onAction(
+                    { kind, paths: [f.originalPath ?? f.path] },
+                    (text) =>
+                      setFileInfo({ title: `${t(kind)} · ${f.path}`, text }),
+                  );
+                },
+                !!repo.demo ||
+                  !head ||
+                  (kind === "fileBlame" && f.index === "A"),
+              ),
+            )
+          : []),
+      ]);
+      if (untracked)
+        groups.push([
+          item(
+            "ignoreFile",
+            () => {
+              void onAction({ kind: "ignoreFile", paths: [f.path] });
+            },
+            !!repo.demo,
+          ),
+          item(
+            "ignoreFileLocally",
+            () => {
+              void onAction({ kind: "ignoreFileLocally", paths: [f.path] });
+            },
+            !!repo.demo,
+          ),
+        ]);
+      groups.push(
+        untracked
+          ? [
+              item(
+                "deleteFile",
+                () =>
+                  onConfirm("discardWarning", {
+                    kind: "discard",
+                    paths: [f.path],
+                    extra: "untracked",
+                  }),
+                false,
+                true,
+              ),
+            ]
+          : [
+              item(
+                "stashFile",
+                () =>
+                  onConfirm("stashFileWarning", {
+                    kind: "stash",
+                    paths: filePaths([f]),
+                  }),
+                !!repo.demo || !head,
+              ),
+              ...(!isStaged
+                ? [
+                    item(
+                      "discard",
+                      () =>
+                        onConfirm("discardWarning", {
+                          kind: "discard",
+                          paths: [f.path],
+                        }),
+                      false,
+                      true,
+                    ),
+                  ]
+                : []),
+            ],
+      );
+    }
+    groups.push([
+      item(
+        "stageAll",
+        () => {
+          void onAction({ kind: "stage", paths: filePaths(unstaged) });
+        },
+        !unstaged.length,
+      ),
+      item(
+        "unstageAll",
+        () => {
+          void onAction({ kind: "unstage", paths: filePaths(staged) });
+        },
+        !staged.length,
+      ),
+    ]);
+    if (untracked || (!f && !isStaged)) {
+      const untrackedFiles = data.files.filter((f) => f.index === "?");
+      groups.push([
+        item(
+          "deleteAllUntracked",
+          () =>
+            onConfirm("deleteAllUntrackedWarning", {
+              kind: "discard",
+              paths: untrackedFiles.map((f) => f.path),
+              extra: "untracked",
+            }),
+          !untrackedFiles.length,
+          true,
+        ),
+      ]);
+    }
+    return groups;
+  }
   function fileGroup(files: FileChange[], isStaged: boolean) {
     return (
-      <section className="file-group">
+      <section
+        className="file-group"
+        onContextMenu={(event) => {
+          event.preventDefault();
+          setFileMenu({ x: event.clientX, y: event.clientY, staged: isStaged });
+        }}
+      >
         <header>
           <h3>
             <ChevronDown size={13} />
@@ -1066,6 +1270,32 @@ function Changes({
           rowHeight={44}
           render={(f) => (
             <div
+              onContextMenu={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setFileMenu({
+                  x: event.clientX,
+                  y: event.clientY,
+                  file: f,
+                  staged: isStaged,
+                });
+              }}
+              onKeyDown={(event) => {
+                if (
+                  event.key === "ContextMenu" ||
+                  (event.shiftKey && event.key === "F10")
+                ) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  const bounds = event.currentTarget.getBoundingClientRect();
+                  setFileMenu({
+                    x: bounds.left + 20,
+                    y: bounds.top,
+                    file: f,
+                    staged: isStaged,
+                  });
+                }
+              }}
               key={f.path}
               className={`file-row ${selected?.file.path === f.path && selected.staged === isStaged ? "selected" : ""}`}
             >
@@ -1127,6 +1357,21 @@ function Changes({
   }
   return (
     <div className="changes-layout">
+      {fileMenu && (
+        <FileContextMenu
+          x={fileMenu.x}
+          y={fileMenu.y}
+          busy={busy}
+          groups={menuGroups()}
+          onClose={() => setFileMenu(null)}
+        />
+      )}
+      {fileInfo && (
+        <Modal title={fileInfo.title} onClose={() => setFileInfo(null)}>
+          <pre className="file-info-output">{fileInfo.text}</pre>
+        </Modal>
+      )}
+
       <div className="staging-panel">
         {!onPreview && (
           <OperationStatus
