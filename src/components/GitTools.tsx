@@ -202,6 +202,8 @@ export function CommitActions({
   const options: [GitAction, MessageKey][] = [
     ["checkoutCommit", "checkoutCommit"],
     ["createBranch", "newBranchAt"],
+    ["createBranchFromHead", "createBranchFromHead"],
+    ["createOrphanBranch", "createOrphanBranch"],
     ["createTag", "createTag"],
     ["reset", "reset"],
     ["revert", "revert"],
@@ -210,8 +212,12 @@ export function CommitActions({
     ["merge", "merge"],
     ["rebase", "rebase"],
   ];
-  const needsValue =
-    kind === "createBranch" || kind === "createTag" || kind === "reword";
+  const createsBranch = [
+    "createBranch",
+    "createBranchFromHead",
+    "createOrphanBranch",
+  ].includes(kind);
+  const needsValue = createsBranch || kind === "createTag" || kind === "reword";
   async function submit() {
     if (locked || (needsValue && !value.trim())) return;
     setSaving(true);
@@ -221,7 +227,14 @@ export function CommitActions({
         {
           kind,
           value: needsValue ? value.trim() : commit.hash,
-          extra: kind === "reset" ? mode : needsValue ? commit.hash : undefined,
+          extra:
+            kind === "reset"
+              ? mode
+              : kind === "createBranchFromHead" || kind === "createOrphanBranch"
+                ? undefined
+                : needsValue
+                  ? commit.hash
+                  : undefined,
         },
         (output) => {
           if (kind === "reword")
@@ -302,12 +315,16 @@ export function CommitActions({
     return (
       <QuickCommitInput
         title={t(options.find(([action]) => action === kind)![1])}
-        hash={commit.hash}
+        hash={
+          kind === "createBranchFromHead" || kind === "createOrphanBranch"
+            ? "HEAD"
+            : commit.hash
+        }
         value={value}
         placeholder={t(
           kind === "createTag"
             ? "tagNameInput"
-            : kind === "createBranch"
+            : createsBranch
               ? "branchName"
               : "commitSummary",
         )}

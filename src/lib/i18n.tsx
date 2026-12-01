@@ -48,6 +48,8 @@ export const en = {
     "The current branch or commit changed after editing. Review the repository before pushing.",
   contextCheckout: "Check out commit…",
   contextBranch: "Create branch here…",
+  createBranchFromHead: "Create from current HEAD",
+  createOrphanBranch: "Create orphan branch",
   contextTag: "Create tag here…",
   contextMerge: "Merge into current branch…",
   contextRebase: "Rebase current branch here…",
@@ -522,6 +524,8 @@ export const zh: Record<MessageKey, string> = {
     "编辑后，当前分支或提交发生了变化。请先检查仓库状态，再推送。",
   contextCheckout: "检出此提交…",
   contextBranch: "从此处创建分支…",
+  createBranchFromHead: "从当前 HEAD 创建分支",
+  createOrphanBranch: "创建孤立分支",
   contextTag: "在此处创建标签…",
   contextMerge: "合并到当前分支…",
   contextRebase: "将当前分支变基到此处…",
@@ -660,8 +664,7 @@ export const zh: Record<MessageKey, string> = {
   accountPatMissing: "此账号没有已保存的 PAT，请展开令牌登录选项添加。",
   accountWithToken: "使用个人访问令牌连接",
   accountManageAccess: "管理仓库访问权限",
-  accountInstallationHint:
-    "请将 RepoWeft GitHub App 安装到需要访问的仓库。",
+  accountInstallationHint: "请将 RepoWeft GitHub App 安装到需要访问的仓库。",
   accountIdentityHint:
     "此选项仅选择 GitHub 凭据。提交作者和 SSH 密钥分别配置。",
   repositoryAccount: "仓库使用的 GitHub 账号",

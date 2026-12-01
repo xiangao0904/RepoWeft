@@ -1150,6 +1150,14 @@ fn execute_action(location: &Location, action: Action) -> Result<String, String>
                 git(location, &["branch", &value, &hash])
             }
         }
+        "createBranchFromHead" | "createOrphanBranch" => {
+            git(location, &["check-ref-format", "--branch", &value])?;
+            if action.kind == "createOrphanBranch" {
+                git(location, &["checkout", "--orphan", &value, "HEAD"])
+            } else {
+                git(location, &["switch", "-c", &value])
+            }
+        }
         "switchBranch" => git(location, &["switch", "--", &value]),
         "trackBranch" => git(location, &["switch", "--track", "--", &value]),
         "renameBranch" => {
@@ -1831,6 +1839,35 @@ mod tests {
         run_action(&loc, "commit", "Detached commit", "", &[], true).unwrap();
         assert_eq!(commit_count(&loc, false).unwrap(), 1508);
         assert_eq!(commit_count(&loc, true).unwrap(), 1506);
+    }
+    #[test]
+    fn branch_creation_from_head_and_orphan_preserves_files() {
+        let (dir, loc) = workflow_repo();
+        std::fs::write(dir.path().join("file.txt"), "content").unwrap();
+        run_action(&loc, "stage", "", "", &["file.txt"], false).unwrap();
+        run_action(&loc, "commit", "original", "", &[], false).unwrap();
+        let original = commit_target(&loc, "HEAD").unwrap();
+        run_action(&loc, "createBranchFromHead", "from-head", "", &[], false).unwrap();
+        assert_eq!(commit_target(&loc, "HEAD").unwrap(), original);
+        assert_eq!(
+            git(&loc, &["branch", "--show-current"]).unwrap().trim(),
+            "from-head"
+        );
+        assert!(run_action(&loc, "createOrphanBranch", "from-head", "", &[], false).is_err());
+        assert!(run_action(&loc, "createOrphanBranch", "--bad", "", &[], false).is_err());
+        run_action(&loc, "createOrphanBranch", "independent", "", &[], false).unwrap();
+        assert!(commit_target(&loc, "HEAD").is_err());
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("file.txt")).unwrap(),
+            "content"
+        );
+        run_action(&loc, "commit", "new root", "", &[], false).unwrap();
+        assert_eq!(
+            git(&loc, &["rev-list", "--count", "HEAD"]).unwrap().trim(),
+            "1"
+        );
+        assert_eq!(git(&loc, &["show", "HEAD:file.txt"]).unwrap(), "content");
+        assert_eq!(commit_target(&loc, "main").unwrap(), original);
     }
     #[test]
     fn history_actions_preserve_trees_and_rewrite_root_and_descendants() {

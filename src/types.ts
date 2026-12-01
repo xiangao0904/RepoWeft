@@ -103,6 +103,8 @@ export type GitAction =
   | "pull"
   | "push"
   | "createBranch"
+  | "createBranchFromHead"
+  | "createOrphanBranch"
   | "switchBranch"
   | "deleteBranch"
   | "merge"

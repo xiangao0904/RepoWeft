@@ -5,6 +5,8 @@ import { useI18n, type MessageKey } from "../lib/i18n";
 export type CommitMenuAction =
   | "checkoutCommit"
   | "createBranch"
+  | "createBranchFromHead"
+  | "createOrphanBranch"
   | "createTag"
   | "merge"
   | "rebase"
@@ -16,6 +18,8 @@ const groups: [CommitMenuAction, MessageKey][][] = [
   [
     ["checkoutCommit", "contextCheckout"],
     ["createBranch", "contextBranch"],
+    ["createBranchFromHead", "createBranchFromHead"],
+    ["createOrphanBranch", "createOrphanBranch"],
     ["createTag", "contextTag"],
   ],
   [
