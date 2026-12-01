@@ -7,6 +7,8 @@ mod shutdown;
 mod ssh;
 mod tasks;
 mod terminal;
+#[cfg(windows)]
+mod windows_env;
 
 #[tauri::command]
 fn update_can_install(
@@ -18,6 +20,8 @@ fn update_can_install(
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(windows)]
+    windows_env::configure();
     if let Some(code) = accounts::credential_entry() {
         std::process::exit(code);
     }

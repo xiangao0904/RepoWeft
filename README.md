@@ -27,7 +27,7 @@ RepoWeft is a desktop Git client built with Tauri, React and TypeScript. It mana
 
 ## Installation
 
-Download `RepoWeft_0.1.0_x64-setup.exe` from [GitHub Releases](https://github.com/xiangao0904/RepoWeft/releases/latest) and run it. Git for Windows must be installed and `git --version` must work; the WebView2 runtime is installed by the setup program if needed.
+Download `RepoWeft_0.1.0_x64-setup.exe` from [GitHub Releases](https://github.com/xiangao0904/RepoWeft/releases/latest) and run it. Setup reuses an existing Git installation. If Git is missing, it offers to download and verify the official Git for Windows installer, opens its setup wizard, and continues once Git is ready. Failed downloads can be retried, or Git can be installed manually from [gitforwindows.org](https://gitforwindows.org/). WebView2 is installed by the setup program if needed.
 
 ## Building from source
 

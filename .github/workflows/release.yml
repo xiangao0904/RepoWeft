@@ -42,6 +42,8 @@ jobs:
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$appVersion") { throw 'Tag must match the application version.' }
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+      - name: Test Git prerequisite bootstrap
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/installer-git.test.ps1
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
