@@ -4184,3 +4184,38 @@ textarea,
   white-space: pre;
   font-size: 12px;
 }
+
+.update-auto-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.update-auto-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent-solid);
+}
+.update-status {
+  padding: 0 20px 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.update-status:empty {
+  display: none;
+}
+.update-notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 35vh;
+  overflow: auto;
+  font: inherit;
+  color: var(--muted);
+}
+.update-dialog progress {
+  width: 100%;
+  accent-color: var(--accent-solid);
+}
+.update-dialog footer {
+  flex-wrap: wrap;
+}

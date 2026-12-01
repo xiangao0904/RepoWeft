@@ -106,6 +106,15 @@ pub struct GitState {
     locks: Mutex<RepoLocks>,
 }
 
+impl GitState {
+    pub(crate) fn is_idle(&self) -> bool {
+        self.locks
+            .lock()
+            .map(|locks| locks.values().all(|lock| lock.try_lock().is_ok()))
+            .unwrap_or(false)
+    }
+}
+
 pub(crate) fn quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', "'\\''"))
 }
@@ -1670,6 +1679,21 @@ async fn blocking<T: Send + 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn updater_waits_for_repository_writes() {
+        let state = GitState::default();
+        assert!(state.is_idle());
+        let lock = Arc::new(Mutex::new(()));
+        state
+            .locks
+            .lock()
+            .unwrap()
+            .insert("test".into(), lock.clone());
+        let operation = lock.lock().unwrap();
+        assert!(!state.is_idle());
+        drop(operation);
+        assert!(state.is_idle());
+    }
     #[test]
     fn shell_arguments_are_single_tokens() {
         assert_eq!(quote("/a b/it's;$(touch x)"), "'/a b/it'\\''s;$(touch x)'");

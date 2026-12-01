@@ -54,6 +54,19 @@ pub struct TerminalState {
     opening: Mutex<()>,
 }
 impl TerminalState {
+    pub(crate) fn is_idle(&self) -> bool {
+        self.opening.try_lock().is_ok()
+            && self
+                .sessions
+                .lock()
+                .map(|sessions| {
+                    sessions
+                        .values()
+                        .all(|session| session.flow.closed.load(Ordering::Relaxed))
+                })
+                .unwrap_or(false)
+    }
+
     pub fn close_all(&self) {
         let sessions: Vec<_> = self
             .sessions
@@ -380,6 +393,7 @@ mod tests {
         });
         let state = TerminalState::default();
         state.sessions.lock().unwrap().insert(1, session.clone());
+        assert!(!state.is_idle());
         let (sender, receiver) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             let mut bytes = [0; 4096];
@@ -391,6 +405,7 @@ mod tests {
             let _ = sender.send(());
         });
         state.close_all();
+        assert!(state.is_idle());
         state.close_all();
         assert!(state.sessions.lock().unwrap().is_empty());
         assert!(session.master.lock().unwrap().is_none());

@@ -1,3 +1,5 @@
+import { UpdateSettings } from "./Updates";
+import appPackage from "../../package.json";
 import { ShortcutSettings } from "./ShortcutSettings";
 import { formatBinding, isMac, type Bindings } from "../lib/shortcuts";
 import { AccountSettings } from "./Accounts";
@@ -512,11 +514,12 @@ export function Settings({
         </div>
       </section>
       <ShortcutSettings bindings={bindings} onChange={onBindingsChange} />
+      <UpdateSettings />
       <div className="about-card">
         <Brand />
         <div>
           <strong>
-            RepoWeft <span>v0.1.0</span>
+            RepoWeft <span>v{appPackage.version}</span>
           </strong>
           <p>{t("aboutDescription")}</p>
         </div>

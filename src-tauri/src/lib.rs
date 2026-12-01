@@ -8,6 +8,14 @@ mod ssh;
 mod tasks;
 mod terminal;
 
+#[tauri::command]
+fn update_can_install(
+    git: tauri::State<'_, git::GitState>,
+    terminals: tauri::State<'_, terminal::TerminalState>,
+) -> bool {
+    !cfg!(debug_assertions) && git.is_idle() && terminals.is_idle()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     if let Some(code) = accounts::credential_entry() {
@@ -34,6 +42,8 @@ pub fn run() {
                 let _ = window.set_focus();
             }
         }))
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(git::GitState::default())
@@ -46,6 +56,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            update_can_install,
             oauth::github_oauth_configuration,
             oauth::github_oauth_login,
             oauth::github_oauth_cancel,
