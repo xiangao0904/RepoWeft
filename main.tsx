@@ -52,7 +52,7 @@ const copy = {
     type: "桌面 Git 客户端",
     lead: "随时随地，",
     title: "用 Git 协作。",
-    desc: "在同一个桌面应用里，管理本地 Git 仓库和通过 SSH 连接的远程仓库。",
+    desc: "在同一个桌面应用中，统一管理本地 Git 仓库与 SSH 远程仓库。",
     getStarted: "开始使用",
     source: "在 GitHub 查看",
     preview: "工作区预览",
