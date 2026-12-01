@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -50,20 +51,42 @@ test("applyVersion updates each version-bearing file without touching dependenci
   await applyVersion(root, "0.2.0");
 });
 
-test("validateSignature rejects a signature for another file or version", () => {
-  const signature = Buffer.from(
-    "untrusted comment: signature from tauri secret key\n" +
-      "signature\n" +
-      "trusted comment: timestamp:1\tfile:RepoWeft_0.1.0_x64-setup.exe\tversion:0.1.0\n" +
-      "global signature\n",
+function signFixture(content, installer, version) {
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const algorithm = Buffer.from([0x45, 0x44]);
+  const id = Buffer.from("1234567890abcdef", "hex");
+  const rawKey = publicKey.export({ format: "der", type: "spki" }).subarray(-32);
+  const publicKeyConfig = Buffer.from(
+    `untrusted comment: minisign public key: TEST\n${Buffer.concat([algorithm, id, rawKey]).toString("base64")}\n`,
   ).toString("base64");
+
+  const trusted = `timestamp:1\tfile:${installer}\tversion:${version}`;
+  const digest = createHash("blake2b512").update(content).digest();
+  const ed25519 = sign(null, digest, privateKey);
+  const global = sign(null, Buffer.concat([ed25519, Buffer.from(trusted)]), privateKey);
+  const signature = Buffer.from(
+    [
+      "untrusted comment: signature from tauri secret key",
+      Buffer.concat([algorithm, id, ed25519]).toString("base64"),
+      `trusted comment: ${trusted}`,
+      global.toString("base64"),
+    ].join("\n"),
+  ).toString("base64");
+  return { signature, publicKeyConfig };
+}
+
+test("validateSignature verifies the installer bytes against the updater key", () => {
+  const installer = "RepoWeft_0.1.0_x64-setup.exe";
+  const artifact = Buffer.from("installer bytes");
+  const { signature, publicKeyConfig } = signFixture(artifact, installer, "0.1.0");
+
   assert.doesNotThrow(() =>
-    validateSignature(signature, "RepoWeft_0.1.0_x64-setup.exe", "0.1.0"),
+    validateSignature(signature, installer, "0.1.0", artifact, publicKeyConfig),
   );
   assert.throws(() =>
-    validateSignature(signature, "RepoWeft_0.2.0_x64-setup.exe", "0.1.0"),
+    validateSignature(signature, "RepoWeft_0.2.0_x64-setup.exe", "0.1.0", artifact, publicKeyConfig),
   );
   assert.throws(() =>
-    validateSignature(signature, "RepoWeft_0.1.0_x64-setup.exe", "0.2.0"),
+    validateSignature(signature, installer, "0.1.0", Buffer.from("tampered bytes"), publicKeyConfig),
   );
 });

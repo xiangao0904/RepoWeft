@@ -119,7 +119,17 @@ async function main() {
       throw new Error(`No signed installer found for v${version}.`);
     }
     const signature = await readFile(path.join(source, `${installer}.sig`), "utf8");
-    validateSignature(signature, installer, version);
+    const artifact = await readFile(path.join(source, installer));
+    const config = JSON.parse(
+      await readFile(path.join(root, "src-tauri/tauri.conf.json"), "utf8"),
+    );
+    validateSignature(
+      signature,
+      installer,
+      version,
+      artifact,
+      config.plugins.updater.pubkey,
+    );
     console.log(`Reusing the signed installer from ${source}.`);
   } else {
     await run("pnpm", ["tauri", "build"], { env });

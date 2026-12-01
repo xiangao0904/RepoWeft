@@ -31,7 +31,14 @@ const output = path.join(root, "release", `v${version}`);
 const signature = (
   await readFile(path.join(source, `${installer}.sig`), "utf8")
 ).trim();
-validateSignature(signature, installer, version);
+const artifact = await readFile(path.join(source, installer));
+validateSignature(
+  signature,
+  installer,
+  version,
+  artifact,
+  config.plugins.updater.pubkey,
+);
 const notes = await read(`docs/releases/v${version}.md`);
 await mkdir(output, { recursive: true });
 await copyFile(path.join(source, installer), path.join(output, installer));
