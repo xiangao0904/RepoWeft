@@ -4213,12 +4213,28 @@ textarea,
   display: none;
 }
 .update-notes {
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
   max-height: 35vh;
   overflow: auto;
-  font: inherit;
   color: var(--muted);
+  line-height: 1.5;
+  padding-inline-end: 8px;
+}
+.update-notes > :first-child {
+  margin-block-start: 0;
+}
+.update-notes > :last-child {
+  margin-block-end: 0;
+}
+.update-notes h1 {
+  font-size: 1.15em;
+}
+.update-notes h2,
+.update-notes h3 {
+  font-size: 1.05em;
+}
+.update-notes a {
+  color: var(--accent);
 }
 .update-dialog progress {
   width: 100%;

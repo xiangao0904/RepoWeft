@@ -11,6 +11,8 @@ import { getVersion } from "@tauri-apps/api/app";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { check } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import Markdown from "react-markdown";
 import {
   createUpdateController,
   type UpdateController,
@@ -21,6 +23,30 @@ import { Modal } from "./ui";
 import appPackage from "../../package.json";
 
 const storageKey = "repoweft.v1.updates";
+
+function ExternalLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: ReactNode;
+}) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      onClick={(event) => {
+        if (!isTauri()) return;
+        event.preventDefault();
+        void openUrl(href).catch((error) => console.error(error));
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
 const UpdatesContext = createContext<{
   controller: UpdateController;
   version: string;
@@ -126,7 +152,27 @@ export function UpdatesProvider({
                 .replace("{current}", version)
                 .replace("{next}", state.version)}
             </p>
-            {state.notes && <pre className="update-notes">{state.notes}</pre>}
+            {state.notes && (
+              <div className="update-notes">
+                <Markdown
+                  skipHtml
+                  disallowedElements={["img"]}
+                  urlTransform={(url) =>
+                    /^https?:\/\//i.test(url) ? url : undefined
+                  }
+                  components={{
+                    a: ({ href, children }) =>
+                      href ? (
+                        <ExternalLink href={href}>{children}</ExternalLink>
+                      ) : (
+                        children
+                      ),
+                  }}
+                >
+                  {state.notes}
+                </Markdown>
+              </div>
+            )}
             {state.phase === "downloading" && (
               <div role="status">
                 <p>
@@ -149,6 +195,16 @@ export function UpdatesProvider({
             {state.failure && (
               <p role="alert" className="inline-error">
                 {t(failureKey(state.failure))}
+                {state.failure === "download" && (
+                  <>
+                    {" "}
+                    <ExternalLink
+                      href={`https://github.com/xiangao0904/RepoWeft/releases/tag/v${encodeURIComponent(state.version)}`}
+                    >
+                      {t("updateOpenRelease")}
+                    </ExternalLink>
+                  </>
+                )}
               </p>
             )}
             <footer>
