@@ -45,7 +45,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDNDQkQyMzVBNTNDOTZGMzMKUldRemI4bFRXaU85UEcxWGlNaStnWFhnQ1dRbjVTWWJuNnpNWjNQaGN5V1M3djlpOWpSZDhML0UK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDg1NDE3NjM4QTMwQkZGMUQKUldRZC93dWpPSFpCaFZzZittUTlKVDM2VS9ibHdxSzFzWmRET1puUHdyekl2MndOMmVLTGR6YXYK",
       "endpoints": [
         "https://github.com/xiangao0904/RepoWeft/releases/latest/download/latest.json"
       ],

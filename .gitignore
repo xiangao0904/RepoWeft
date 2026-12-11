@@ -25,6 +25,9 @@ dist-ssr
 *.sw?
 
 proposal.md
+# Updater signing keys must never be committed
+*.key
+*.key.pub
 # Local analysis caches and Windows device artifact
 .codegraph/
 NUL
