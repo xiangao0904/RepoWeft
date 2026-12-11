@@ -20,7 +20,8 @@ Options:
   --draft            Upload as a draft instead of publishing.
   --help             Show this message.
 
-The signing key can also be provided through TAURI_SIGNING_PRIVATE_KEY.
+Key lookup order: --key-file, TAURI_SIGNING_PRIVATE_KEY, then
+%LOCALAPPDATA%\\RepoWeft\\signing\\updater.key on Windows.
 TAURI_SIGNING_PRIVATE_KEY_PASSWORD is passed through when set.
 `;
 
@@ -91,10 +92,27 @@ async function exists(file) {
 
 async function signingEnv(keyFile) {
   const env = { ...process.env };
+  const defaultKeyFile =
+    process.platform === "win32" && env.LOCALAPPDATA
+      ? path.join(env.LOCALAPPDATA, "RepoWeft", "signing", "updater.key")
+      : undefined;
   if (keyFile) {
     env.TAURI_SIGNING_PRIVATE_KEY = (
       await readFile(path.resolve(keyFile), "utf8")
     ).trim();
+  } else if (!env.TAURI_SIGNING_PRIVATE_KEY && defaultKeyFile) {
+    try {
+      env.TAURI_SIGNING_PRIVATE_KEY = (
+        await readFile(defaultKeyFile, "utf8")
+      ).trim();
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+  }
+  if (!env.TAURI_SIGNING_PRIVATE_KEY) {
+    throw new Error(
+      "No updater signing key found. Set TAURI_SIGNING_PRIVATE_KEY, pass --key-file <path>, or store the key at %LOCALAPPDATA%\\RepoWeft\\signing\\updater.key on Windows.",
+    );
   }
   return env;
 }
@@ -117,12 +135,7 @@ async function main() {
   const bundle = path.join(root, "src-tauri/target/release/bundle/nsis");
   const staged = path.join(root, "release", `v${version}`);
 
-  const env = await signingEnv(keyFile);
-  if (!reuseBuilt && !env.TAURI_SIGNING_PRIVATE_KEY) {
-    throw new Error(
-      "No updater signing key found. Set TAURI_SIGNING_PRIVATE_KEY or pass --key-file <path>.",
-    );
-  }
+  const env = reuseBuilt ? undefined : await signingEnv(keyFile);
 
   await readFile(path.join(root, `docs/releases/v${version}.md`)).catch(() => {
     throw new Error(

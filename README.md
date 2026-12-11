@@ -55,9 +55,10 @@ cargo test --manifest-path src-tauri/Cargo.toml --lib
 Add `docs/releases/vX.Y.Z.md`, provide the updater private key, then run:
 
 ```powershell
-$env:TAURI_SIGNING_PRIVATE_KEY = Get-Content .\repoweft.key -Raw
 pnpm release:pack 0.1.0
 ```
+
+On Windows, the script defaults to `%LOCALAPPDATA%\RepoWeft\signing\updater.key`. Set `TAURI_SIGNING_PRIVATE_KEY` or pass `--key-file <path>` to override it.
 
 The command updates the version in the project files, builds and signs the installer, and writes the upload set to `release/v0.1.0`. Upload the installer, its `.sig` file and `latest.json` to the GitHub Release, using `release-notes.md` as the description. You can pass `--key-file .\repoweft.key` instead of the environment variable, or `--reuse-built` to package an installer that has already been signed.
 
