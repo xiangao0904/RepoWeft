@@ -36,7 +36,7 @@ pub async fn github_commit_avatar(
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
     let client = CLIENT.get_or_init(|| {
         reqwest::Client::builder()
-            .user_agent("RepoWeft/0.1.0")
+            .user_agent(concat!("RepoWeft/", env!("CARGO_PKG_VERSION")))
             .timeout(std::time::Duration::from_secs(8))
             .build()
             .expect("HTTP client")
@@ -112,7 +112,7 @@ pub async fn github_avatar_image(identity: String) -> Result<AvatarImage, String
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
     let client = CLIENT.get_or_init(|| {
         reqwest::Client::builder()
-            .user_agent("RepoWeft/0.1.0")
+            .user_agent(concat!("RepoWeft/", env!("CARGO_PKG_VERSION")))
             .timeout(std::time::Duration::from_secs(8))
             .redirect(reqwest::redirect::Policy::custom(|attempt| {
                 if attempt.previous().len() >= 5 {

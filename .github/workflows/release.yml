@@ -28,18 +28,17 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
-      - name: Validate release versions and signing configuration
+      - name: Validate release version and signing configuration
+        id: release
         shell: pwsh
         env:
           SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
           if (!$env:SIGNING_KEY) { throw 'Set TAURI_SIGNING_PRIVATE_KEY in repository Actions secrets.' }
-          $appVersion = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
-          $packageVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          $cargoVersion = (Select-String -Path src-tauri/Cargo.toml -Pattern '^version = "([^"]+)"').Matches[0].Groups[1].Value
-          if ($appVersion -ne $packageVersion -or $appVersion -ne $cargoVersion) { throw 'Package, Cargo, and Tauri versions must match.' }
-          if ($appVersion -notmatch '^\d+\.\d+\.\d+$') { throw 'This workflow publishes stable versions only.' }
+          $appVersion = node --input-type=module -e "import { readAppVersion } from './scripts/release-lib.mjs'; console.log(await readAppVersion(process.cwd()));"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read a stable version from Cargo.toml.' }
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$appVersion") { throw 'Tag must match the application version.' }
+          "tag=v$appVersion" >> $env:GITHUB_OUTPUT
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - name: Test Git prerequisite bootstrap
@@ -50,8 +49,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: v__VERSION__
-          releaseName: RepoWeft v__VERSION__
+          tagName: ${{ steps.release.outputs.tag }}
+          releaseName: RepoWeft ${{ steps.release.outputs.tag }}
           releaseDraft: true
           prerelease: false
           generateReleaseNotes: true

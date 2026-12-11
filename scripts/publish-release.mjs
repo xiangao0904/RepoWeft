@@ -4,17 +4,17 @@ import { publishRelease } from "./publish-lib.mjs";
 const args = process.argv.slice(2);
 if (args.includes("--help")) {
   console.log(
-    "Usage: pnpm release:publish <version> [--draft]\nReads release/v<version>/release-notes.md automatically. Commit and push the matching source first.",
+    "Usage: pnpm release:publish [version] [--draft]\nDefaults to the version in src-tauri/Cargo.toml and reads its release notes automatically. Commit and push the matching source first.",
   );
 } else {
   try {
-    const [version, ...options] = args;
-    if (options.some((option) => option !== "--draft"))
-      throw new Error("Only --draft is supported.");
+    const versions = args.filter((arg) => arg !== "--draft");
+    if (versions.length > 1 || versions.some((arg) => arg.startsWith("-")))
+      throw new Error("Provide one version and/or --draft.");
     const result = await publishRelease(
       fileURLToPath(new URL("../", import.meta.url)),
-      version,
-      { draft: options.includes("--draft") },
+      versions[0],
+      { draft: args.includes("--draft") },
     );
     console.log(`${result.draft ? "Draft ready" : "Published"}: ${result.url}`);
   } catch (error) {

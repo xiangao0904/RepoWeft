@@ -3,7 +3,11 @@ import { promisify } from "node:util";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { parseVersion, validateSignature } from "./release-lib.mjs";
+import {
+  parseVersion,
+  readAppVersion,
+  validateSignature,
+} from "./release-lib.mjs";
 
 const exec = promisify(execFile);
 export async function releaseCommand(command, args, cwd) {
@@ -30,14 +34,15 @@ export async function publishRelease(
   input,
   { draft = false, run = releaseCommand } = {},
 ) {
-  const version = parseVersion(input);
+  const appVersion = await readAppVersion(root);
+  const version = input === undefined ? appVersion : parseVersion(input);
   const config = JSON.parse(
     await readFile(path.join(root, "src-tauri/tauri.conf.json"), "utf8"),
   );
   const repository = config.plugins.updater.endpoints[0].match(
     /^https:\/\/github\.com\/([^/]+\/[^/]+)\/releases\/latest\/download\/latest\.json$/,
   )?.[1];
-  if (!repository || config.version !== version)
+  if (!repository || appVersion !== version)
     throw new Error(
       "The release version or GitHub updater endpoint does not match the project.",
     );

@@ -2,23 +2,12 @@ import { readFile, mkdir, copyFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { validateSignature } from "./release-lib.mjs";
+import { readAppVersion, validateSignature } from "./release-lib.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const read = (name) => readFile(path.join(root, name), "utf8");
 const config = JSON.parse(await read("src-tauri/tauri.conf.json"));
-const packageInfo = JSON.parse(await read("package.json"));
-const cargo = await read("src-tauri/Cargo.toml");
-const version = config.version;
-if (
-  !/^\d+\.\d+\.\d+$/.test(version) ||
-  packageInfo.version !== version ||
-  cargo.match(/^version = "([^"]+)"/m)?.[1] !== version
-) {
-  throw new Error(
-    "Package, Cargo, and Tauri must have the same stable version.",
-  );
-}
+const version = await readAppVersion(root);
 const endpoint = config.plugins.updater.endpoints[0];
 const repository = endpoint.match(
   /^https:\/\/github\.com\/([^/]+\/[^/]+)\/releases\/latest\/download\/latest\.json$/,

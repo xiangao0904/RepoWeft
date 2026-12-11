@@ -1,4 +1,4 @@
-import { UpdatesProvider } from "./components/Updates";
+import { AppVersion, UpdatesProvider } from "./components/Updates";
 import { conflicted } from "./lib/changes";
 import {
   commandEnabled,
@@ -818,7 +818,7 @@ export default function App() {
                   <div className="sidebar-version">
                     <span className="version-mark">
                       <Brand />
-                      v0.1.0
+                      <AppVersion />
                     </span>
                     <button
                       className="icon-button"

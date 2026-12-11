@@ -27,7 +27,7 @@ RepoWeft 是基于 Tauri、React 和 TypeScript 的桌面 Git 客户端，用于
 
 ## 安装
 
-从 [GitHub Releases](https://github.com/xiangao0904/RepoWeft/releases/latest) 下载 `RepoWeft_0.1.1_x64-setup.exe` 并安装。安装程序会复用已有 Git；缺少时，经确认后下载并校验官方 Git for Windows 安装程序，打开 Git 安装向导，完成后继续安装 RepoWeft。下载失败时可以重试，或从 [gitforwindows.org](https://gitforwindows.org/) 手动安装 Git。WebView2 运行时由安装程序按需安装。
+从 [GitHub Releases](https://github.com/xiangao0904/RepoWeft/releases/latest) 下载 Windows x64 安装包并运行。安装程序会复用已有 Git；缺少时，经确认后下载并校验官方 Git for Windows 安装程序，打开 Git 安装向导，完成后继续安装 RepoWeft。下载失败时可以重试，或从 [gitforwindows.org](https://gitforwindows.org/) 手动安装 Git。WebView2 运行时由安装程序按需安装。
 
 ## 从源码构建
 
@@ -55,17 +55,17 @@ cargo test --manifest-path src-tauri/Cargo.toml --lib
 先添加 `docs/releases/vX.Y.Z.md`，提供更新签名私钥，然后运行：
 
 ```powershell
-pnpm release:pack 0.1.0
+pnpm release:pack
 ```
 
 在 Windows 上，脚本默认读取 `%LOCALAPPDATA%\RepoWeft\signing\updater.key`。也可以设置 `TAURI_SIGNING_PRIVATE_KEY` 或传入 `--key-file <path>` 来指定其他私钥。
 
-命令会更新项目文件中的版本号，构建并签名安装包，再把待上传文件整理到 `release/v0.1.0`。将安装包、`.sig` 文件和 `latest.json` 上传到 GitHub Release，并用 `release-notes.md` 作为说明。也可以改用 `--key-file .\repoweft.key` 指定私钥，或用 `--reuse-built` 打包已经签名好的安装包。
+在 `src-tauri/Cargo.toml` 中设置应用版本号。命令会构建并签名安装包，再把待上传文件整理到 `release/v<version>`。将安装包、`.sig` 文件和 `latest.json` 上传到 GitHub Release，并用 `release-notes.md` 作为说明。也可以改用 `--key-file .\repoweft.key` 指定私钥，或用 `--reuse-built` 打包已经签名好的安装包。
 
 安装 [GitHub CLI](https://cli.github.com/)，首次使用先运行 `gh auth login` 登录。打包后，提交并推送对应的源码，再执行：
 
 ```powershell
-pnpm release:publish 0.1.0
+pnpm release:publish
 ```
 
 脚本会自动读取 `release-notes.md`，上传安装包、签名、更新清单和校验值，再发布为最新版本。加 `--draft` 可保留草稿。上传失败时保留草稿，重新执行即可补传；已正式发布的版本不会覆盖。版本文件已经提交并推送时，也可以在 `release:pack` 后加 `--publish` 或 `--draft`。

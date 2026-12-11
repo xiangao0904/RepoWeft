@@ -1,5 +1,4 @@
-import { UpdateSettings } from "./Updates";
-import appPackage from "../../package.json";
+import { AppVersion, UpdateSettings } from "./Updates";
 import { ShortcutSettings } from "./ShortcutSettings";
 import { formatBinding, isMac, type Bindings } from "../lib/shortcuts";
 import { AccountSettings } from "./Accounts";
@@ -519,7 +518,10 @@ export function Settings({
         <Brand />
         <div>
           <strong>
-            RepoWeft <span>v{appPackage.version}</span>
+            RepoWeft{" "}
+            <span>
+              <AppVersion />
+            </span>
           </strong>
           <p>{t("aboutDescription")}</p>
         </div>

@@ -2,14 +2,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createHash, createPublicKey, verify } from "node:crypto";
 import path from "node:path";
 
-const VERSION_FILES = [
-  "package.json",
-  "src-tauri/tauri.conf.json",
-  "src-tauri/Cargo.toml",
-  "src-tauri/Cargo.lock",
-  "README.md",
-  "README.zh-CN.md",
-];
+const manifestFile = "src-tauri/Cargo.toml";
+const versionLine = /^(version[ \t]*=[ \t]*")([^"\r\n]+)(")/m;
 
 export function parseVersion(input) {
   const match = /^v?(\d+\.\d+\.\d+)$/.exec(String(input ?? "").trim());
@@ -19,78 +13,36 @@ export function parseVersion(input) {
   return match[1];
 }
 
-async function updateFile(root, name, version) {
-  const file = path.join(root, name);
-  const current = await readFile(file, "utf8");
-  let updated;
-
-  if (name.endsWith(".json")) {
-    updated = current.replace(/("version"\s*:\s*)"[^"]+"/, (_, prefix) => {
-      return `${prefix}"${version}"`;
-    });
-  } else if (name === "src-tauri/Cargo.toml") {
-    updated = current.replace(
-      /(\[package\][\s\S]*?)^version = "[^"]+"/m,
-      (_, prefix) => `${prefix}version = "${version}"`,
-    );
-  } else if (name === "src-tauri/Cargo.lock") {
-    updated = current.replace(
-      /(\[\[package\]\]\nname = "repoweft"\nversion = ")[^"]+"/,
-      (_, prefix) => `${prefix}${version}"`,
-    );
-  } else if (name.startsWith("README")) {
-    updated = current.replace(
-      /RepoWeft_\d+\.\d+\.\d+_x64-setup\.exe/g,
-      `RepoWeft_${version}_x64-setup.exe`,
-    );
-  } else {
-    throw new Error(`Don't know how to update ${name}.`);
+function packageSection(manifest) {
+  const section = manifest
+    .split(/(?=^\[)/m)
+    .find((part) => part.startsWith("[package]"));
+  if (!section || !versionLine.test(section)) {
+    throw new Error(`Missing package version in ${manifestFile}.`);
   }
-
-  if (updated === current) {
-    if (!isCurrent(name, current, version)) {
-      throw new Error(`Could not find the version in ${name}.`);
-    }
-    return current;
-  }
-  await writeFile(file, updated);
-  return updated;
+  return section;
 }
 
-function isCurrent(name, content, version) {
-  if (name.endsWith(".json")) return JSON.parse(content).version === version;
-  if (name === "src-tauri/Cargo.toml") {
-    return /^\[package\][\s\S]*?^version = "([^"]+)"/m.exec(content)?.[1] === version;
-  }
-  if (name === "src-tauri/Cargo.lock") {
-    return (
-      /\[\[package\]\]\nname = "repoweft"\nversion = "([^"]+)"/.exec(content)?.[1] ===
-      version
-    );
-  }
-  return content.includes(`RepoWeft_${version}_x64-setup.exe`);
+export async function readAppVersion(root) {
+  const manifest = await readFile(path.join(root, manifestFile), "utf8");
+  const section = packageSection(manifest);
+  return parseVersion(versionLine.exec(section)[2]);
 }
 
 export async function applyVersion(root, version) {
-  for (const name of VERSION_FILES) {
-    await updateFile(root, name, version);
-  }
-
-  const [pkg, config, cargo, lock, readme, readmeZh] = await Promise.all(
-    VERSION_FILES.map((name) => readFile(path.join(root, name), "utf8")),
+  const file = path.join(root, manifestFile);
+  const manifest = await readFile(file, "utf8");
+  const section = packageSection(manifest);
+  const updated = section.replace(
+    versionLine,
+    (_, before, _previous, after) =>
+      `${before}${parseVersion(version)}${after}`,
   );
-  const cargoVersion = /^\[package\][\s\S]*?^version = "([^"]+)"/m.exec(cargo)?.[1];
-  const lockVersion =
-    /\[\[package\]\]\nname = "repoweft"\nversion = "([^"]+)"/.exec(lock)?.[1];
-  if (
-    JSON.parse(pkg).version !== version ||
-    JSON.parse(config).version !== version ||
-    cargoVersion !== version ||
-    lockVersion !== version ||
-    !readme.includes(`RepoWeft_${version}_x64-setup.exe`) ||
-    !readmeZh.includes(`RepoWeft_${version}_x64-setup.exe`)
-  ) {
-    throw new Error("Version verification failed after the update.");
+  if (updated !== section) {
+    await writeFile(
+      file,
+      manifest.replace(section, () => updated),
+    );
   }
 }
 

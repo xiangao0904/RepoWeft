@@ -20,7 +20,6 @@ import {
 } from "../lib/updates";
 import { useI18n, type MessageKey } from "../lib/i18n";
 import { Modal } from "./ui";
-import appPackage from "../../package.json";
 
 const storageKey = "repoweft.v1.updates";
 
@@ -82,7 +81,7 @@ export function UpdatesProvider({
   const { t } = useI18n();
   const current = useRef({ busy, onInstallLock });
   current.current = { busy, onInstallLock };
-  const [version, setVersion] = useState(appPackage.version);
+  const [version, setVersion] = useState(__APP_VERSION__);
   const [controller] = useState(() =>
     createUpdateController({
       initial: initialPreferences(),
@@ -255,10 +254,19 @@ function failureKey(failure: NonNullable<UpdateState["failure"]>): MessageKey {
     blocked: "updateInstallBlocked",
   }[failure] as MessageKey;
 }
-export function UpdateSettings() {
+function useUpdates() {
   const value = useContext(UpdatesContext);
   if (!value) throw new Error("UpdatesProvider is required");
-  const { controller, version } = value;
+  return value;
+}
+
+export function AppVersion() {
+  const { version } = useUpdates();
+  return <>v{version}</>;
+}
+
+export function UpdateSettings() {
+  const { controller, version } = useUpdates();
   const state = useSyncExternalStore(
     controller.subscribe,
     controller.getSnapshot,

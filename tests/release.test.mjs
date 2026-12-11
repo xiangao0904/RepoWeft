@@ -7,6 +7,7 @@ import path from "node:path";
 import {
   applyVersion,
   parseVersion,
+  readAppVersion,
   validateSignature,
 } from "../scripts/release-lib.mjs";
 import { publishRelease } from "../scripts/publish-lib.mjs";
@@ -15,8 +16,8 @@ async function fixture() {
   const root = await mkdtemp(path.join(os.tmpdir(), "repoweft-release-"));
   await mkdir(path.join(root, "src-tauri"), { recursive: true });
   const files = {
-    "package.json": '{ "name": "repoweft", "version": "0.1.0" }\n',
-    "src-tauri/tauri.conf.json": '{ "version": "0.1.0" }\n',
+    "package.json": '{ "name": "repoweft", "private": true }\n',
+    "src-tauri/tauri.conf.json": "{}\n",
     "src-tauri/Cargo.toml":
       '[package]\nname = "repoweft"\nversion = "0.1.0"\n\n[package.metadata]\nversion = "0.1.0"\n',
     "src-tauri/Cargo.lock":
@@ -37,32 +38,23 @@ test("parseVersion accepts plain and prefixed stable versions", () => {
   assert.throws(() => parseVersion("latest"));
 });
 
-test("applyVersion updates each version-bearing file without touching dependencies", async () => {
+test("applyVersion updates only the Cargo package version", async () => {
   const root = await fixture();
+  const read = (name) => readFile(path.join(root, name), "utf8");
+  const unchanged = [
+    "package.json",
+    "src-tauri/tauri.conf.json",
+    "src-tauri/Cargo.lock",
+  ];
+  const originals = await Promise.all(unchanged.map(read));
+  assert.equal(await readAppVersion(root), "0.1.0");
   await applyVersion(root, "0.2.0");
-  assert.match(
-    await readFile(path.join(root, "package.json"), "utf8"),
-    /"version": "0\.2\.0"/,
-  );
-  assert.match(
-    await readFile(path.join(root, "src-tauri/tauri.conf.json"), "utf8"),
-    /"version": "0\.2\.0"/,
-  );
-  const cargo = await readFile(path.join(root, "src-tauri/Cargo.toml"), "utf8");
-  assert.match(cargo, /^version = "0\.2\.0"$/m);
-  assert.match(cargo, /^version = "0\.1\.0"$/m);
-  const lock = await readFile(path.join(root, "src-tauri/Cargo.lock"), "utf8");
-  assert.match(lock, /name = "repoweft"\nversion = "0\.2\.0"/);
-  assert.match(lock, /name = "unrelated"\nversion = "0\.1\.0"/);
-  assert.match(
-    await readFile(path.join(root, "README.md"), "utf8"),
-    /RepoWeft_0\.2\.0/,
-  );
-  assert.match(
-    await readFile(path.join(root, "README.zh-CN.md"), "utf8"),
-    /RepoWeft_0\.2\.0/,
-  );
+  assert.equal(await readAppVersion(root), "0.2.0");
+  const cargo = await read("src-tauri/Cargo.toml");
+  assert.match(cargo, /\[package.metadata\]\nversion = "0\.1\.0"/);
+  assert.deepEqual(await Promise.all(unchanged.map(read)), originals);
   await applyVersion(root, "0.2.0");
+  assert.equal(await read("src-tauri/Cargo.toml"), cargo);
 });
 
 function signFixture(content, installer, version) {
@@ -137,7 +129,6 @@ async function publishFixture() {
   await writeFile(
     path.join(root, "src-tauri/tauri.conf.json"),
     JSON.stringify({
-      version: "0.1.0",
       plugins: {
         updater: {
           pubkey: publicKeyConfig,
@@ -213,7 +204,7 @@ function fakePublisher({
 test("publisher reads notes from a file and uploads all assets before publishing", async () => {
   const root = await publishFixture();
   const fake = fakePublisher();
-  await publishRelease(root, "0.1.0", fake);
+  await publishRelease(root, undefined, fake);
   const mutations = fake.calls.filter(
     ([cmd, args]) => cmd === "gh" && args[0] === "release",
   );

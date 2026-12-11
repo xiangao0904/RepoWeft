@@ -27,7 +27,7 @@ RepoWeft is a desktop Git client built with Tauri, React and TypeScript. It mana
 
 ## Installation
 
-Download `RepoWeft_0.1.1_x64-setup.exe` from [GitHub Releases](https://github.com/xiangao0904/RepoWeft/releases/latest) and run it. Setup reuses an existing Git installation. If Git is missing, it offers to download and verify the official Git for Windows installer, opens its setup wizard, and continues once Git is ready. Failed downloads can be retried, or Git can be installed manually from [gitforwindows.org](https://gitforwindows.org/). WebView2 is installed by the setup program if needed.
+Download the Windows x64 installer from [GitHub Releases](https://github.com/xiangao0904/RepoWeft/releases/latest) and run it. Setup reuses an existing Git installation. If Git is missing, it offers to download and verify the official Git for Windows installer, opens its setup wizard, and continues once Git is ready. Failed downloads can be retried, or Git can be installed manually from [gitforwindows.org](https://gitforwindows.org/). WebView2 is installed by the setup program if needed.
 
 ## Building from source
 
@@ -55,17 +55,17 @@ cargo test --manifest-path src-tauri/Cargo.toml --lib
 Add `docs/releases/vX.Y.Z.md`, provide the updater private key, then run:
 
 ```powershell
-pnpm release:pack 0.1.0
+pnpm release:pack
 ```
 
 On Windows, the script defaults to `%LOCALAPPDATA%\RepoWeft\signing\updater.key`. Set `TAURI_SIGNING_PRIVATE_KEY` or pass `--key-file <path>` to override it.
 
-The command updates the version in the project files, builds and signs the installer, and writes the upload set to `release/v0.1.0`. Upload the installer, its `.sig` file and `latest.json` to the GitHub Release, using `release-notes.md` as the description. You can pass `--key-file .\repoweft.key` instead of the environment variable, or `--reuse-built` to package an installer that has already been signed.
+Set the app version in `src-tauri/Cargo.toml`. The command builds and signs the installer and writes the upload set to `release/v<version>`. Upload the installer, its `.sig` file and `latest.json` to the GitHub Release, using `release-notes.md` as the description. You can pass `--key-file .\repoweft.key` instead of the environment variable, or `--reuse-built` to package an installer that has already been signed.
 
 Install [GitHub CLI](https://cli.github.com/) and run `gh auth login` once. After packaging, commit and push the matching source, then publish with:
 
 ```powershell
-pnpm release:publish 0.1.0
+pnpm release:publish
 ```
 
 The script reads `release-notes.md`, uploads the installer, signature, update manifest and checksums, then publishes the release as latest. Use `--draft` to keep a draft. Failed uploads leave a draft that can be retried; published releases are never overwritten. `release:pack` also accepts `--publish` or `--draft` when the version files are already committed and pushed.

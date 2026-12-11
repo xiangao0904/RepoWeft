@@ -7,11 +7,14 @@ import { publishRelease, releaseCommand } from "./publish-lib.mjs";
 import {
   applyVersion,
   parseVersion,
+  readAppVersion,
   validateSignature,
 } from "./release-lib.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const usage = `Usage: node scripts/release.mjs <version> [options]
+const usage = `Usage: node scripts/release.mjs [version] [options]
+
+By default, the version comes from src-tauri/Cargo.toml.
 
 Options:
   --key-file <path>  Read the updater signing key from a local file.
@@ -54,9 +57,8 @@ function parseArgs(argv) {
       version = arg;
     }
   }
-  if (!version) throw new Error("A version is required.");
   return {
-    version: parseVersion(version),
+    version: version && parseVersion(version),
     keyFile,
     reuseBuilt,
     publish,
@@ -124,7 +126,9 @@ async function main() {
     return;
   }
 
-  const { version, keyFile, reuseBuilt, publish, draft } = args;
+  const { keyFile, reuseBuilt, publish, draft } = args;
+  const currentVersion = await readAppVersion(root);
+  const version = args.version ?? currentVersion;
   if (publish)
     await releaseCommand(
       "gh",
@@ -143,8 +147,13 @@ async function main() {
     );
   });
 
-  await applyVersion(root, version);
-  console.log(`Updated project files to v${version}.`);
+  if (reuseBuilt && version !== currentVersion) {
+    throw new Error(
+      `To reuse a build, the version in Cargo.toml must be ${version}.`,
+    );
+  }
+  if (version !== currentVersion) await applyVersion(root, version);
+  console.log(`Packaging v${version}.`);
 
   if (reuseBuilt) {
     const candidates = [
