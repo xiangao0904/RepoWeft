@@ -3784,7 +3784,7 @@ textarea,
   max-width: calc(100vw - 16px);
   max-height: calc(100vh - 16px);
   overflow: auto;
-  padding: 5px 0;
+  padding: 4px 0;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface-raised);
@@ -3796,15 +3796,15 @@ textarea,
 .commit-context-menu button {
   display: block;
   width: calc(100% - 8px);
-  height: 30px;
+  height: 26px;
   margin: 0 4px;
-  padding: 0 14px;
+  padding: 0 12px;
   border: 0;
   border-radius: 4px;
   background: transparent;
   color: inherit;
   text-align: left;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 400;
   white-space: nowrap;
   overflow: hidden;
@@ -3823,7 +3823,7 @@ textarea,
 }
 .context-menu-divider {
   height: 1px;
-  margin: 5px 0;
+  margin: 4px 0;
   background: var(--border);
 }
 .conflict-versions {
