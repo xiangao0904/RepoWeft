@@ -520,7 +520,7 @@ try {
   await firstRow.click({ button: "right", position: { x: 160, y: 15 } });
   await page.getByRole("menu").waitFor();
   assert.equal(await page.getByRole("dialog").count(), 0);
-  assert.equal(await page.getByRole("menuitem").count(), 10);
+  assert.equal(await page.getByRole("menuitem").count(), 12);
   assert.equal(await page.getByRole("menu").getByRole("separator").count(), 3);
   const rowBounds = await firstRow.boundingBox();
   const menuBounds = await page.getByRole("menu").boundingBox();
