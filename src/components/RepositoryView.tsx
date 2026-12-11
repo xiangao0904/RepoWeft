@@ -55,6 +55,7 @@ import { layoutGraph } from "../lib/graph";
 import { CommitActions, ConflictEditor, OperationStatus } from "./GitTools";
 import { WorkspaceTools } from "./WorkspaceTools";
 import { conflicted } from "../lib/changes";
+import { absolutePath } from "../lib/paths";
 import { useStored } from "../lib/storage";
 
 export type RepoTab = "history" | "changes" | "branches" | "remotes";
@@ -471,7 +472,7 @@ function History(props: RepoViewProps) {
     if (!fileMenu) return [];
     const path = fileMenu.path;
     const local = repo.location.kind === "local" && !repo.demo;
-    const absolute = `${repo.location.path.replace(/[\\/]+$/, "")}/${path}`;
+    const absolute = absolutePath(repo.location.path, path);
     const item = (
       label: MessageKey,
       run: () => void,
@@ -1227,7 +1228,7 @@ function Changes({
           : []),
       ]);
       const local = repo.location.kind === "local" && !repo.demo;
-      const absolute = `${repo.location.path.replace(/[\\/]+$/, "")}/${f.path}`;
+      const absolute = absolutePath(repo.location.path, f.path);
       const open = async (reveal: boolean) => {
         try {
           if (reveal) await revealItemInDir(absolute);

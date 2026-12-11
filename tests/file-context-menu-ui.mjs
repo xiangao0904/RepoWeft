@@ -178,7 +178,7 @@ try {
     "Unstage file",
     "View diff",
     "Open file",
-    "Reveal in Explorer",
+    "Reveal in File Explorer",
     "Copy path",
     "Copy full path",
     "View file history",
@@ -208,7 +208,7 @@ try {
     .click();
   assert.equal(
     await page.evaluate(() => window.qaClipboard),
-    "C:/qa/menu/src/staged-one.ts",
+    "C:\\qa\\menu\\src\\staged-one.ts",
   );
 
   await staged.click({ button: "right" });

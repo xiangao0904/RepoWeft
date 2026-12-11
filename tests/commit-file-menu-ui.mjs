@@ -156,7 +156,7 @@ try {
   assert.deepEqual(labels, [
     "View diff",
     "Open file",
-    "Reveal in Explorer",
+    "Reveal in File Explorer",
     "Copy path",
     "Copy full path",
     "View file history",
@@ -187,7 +187,7 @@ try {
     .click();
   assert.equal(
     await page.evaluate(() => window.qaClipboard),
-    "C:/qa/history/src/main.ts",
+    "C:\\qa\\history\\src\\main.ts",
   );
 
   await row.click({ button: "right" });
