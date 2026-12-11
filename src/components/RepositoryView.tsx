@@ -1,5 +1,5 @@
 import { openPath, revealItemInDir } from "@tauri-apps/plugin-opener";
-import { FileContextMenu } from "./FileContextMenu";
+import { FileContextMenu, type FileMenuItem } from "./FileContextMenu";
 import { VirtualList, VirtualDiff } from "./VirtualList";
 import { appendHistory } from "../lib/windowing";
 import { isReadCancelled } from "../lib/requests";
@@ -1015,8 +1015,19 @@ function Changes({
     title: string;
     text: string;
   } | null>(null);
+  // A snapshot refresh must not dismiss a menu that still points at the same
+  // pending change; only a vanished or restaged file closes it.
   useEffect(() => {
-    setFileMenu(null);
+    setFileMenu((menu) => {
+      if (!menu?.file) return menu;
+      const file = menu.file;
+      const current = data.files.find((f) => f.path === file.path);
+      return current &&
+        current.index === file.index &&
+        current.worktree === file.worktree
+        ? menu
+        : null;
+    });
   }, [data.files]);
 
   const [amend, setAmend] = useState(false);
@@ -1060,6 +1071,11 @@ function Changes({
       ]),
     ),
   ];
+  const copyPath = (value: string) => {
+    void navigator.clipboard
+      .writeText(value)
+      .catch((error) => notify(errorText(error, t), true));
+  };
   function previewFile(f: FileChange, isStaged: boolean) {
     if (f.index === "?" && f.path.endsWith("/")) {
       void onExpandUntracked();
@@ -1073,27 +1089,25 @@ function Changes({
     const f = fileMenu.file;
     const isStaged = fileMenu.staged;
     const untracked = f?.index === "?";
-    type Item = {
-      label: string;
-      disabled?: boolean;
-      danger?: boolean;
-      run: () => void;
-    };
     const item = (
       label: MessageKey,
       run: () => void,
       disabled = false,
       danger = false,
-    ): Item => ({ label: t(label), run, disabled, danger });
-    const groups: Item[][] = [];
+    ): FileMenuItem => ({ label: t(label), run, disabled, danger });
+    const groups: FileMenuItem[][] = [];
     if (f) {
       groups.push([
-        item(isStaged ? "unstage" : "stage", () => {
-          void onAction({
-            kind: isStaged ? "unstage" : "stage",
-            paths: filePaths([f]),
-          });
-        }),
+        item(
+          isStaged ? "unstage" : "stage",
+          () => {
+            void onAction({
+              kind: isStaged ? "unstage" : "stage",
+              paths: filePaths([f]),
+            });
+          },
+          busy,
+        ),
         ...(!untracked
           ? [item("viewFileDiff", () => previewFile(f, isStaged))]
           : []),
@@ -1123,6 +1137,8 @@ function Changes({
           },
           !local,
         ),
+        item("copyPath", () => copyPath(f.path)),
+        item("copyFullPath", () => copyPath(absolute), !local),
         ...(!untracked
           ? (["fileHistory", "fileBlame"] as const).map((kind) =>
               item(
@@ -1134,7 +1150,8 @@ function Changes({
                       setFileInfo({ title: `${t(kind)} · ${f.path}`, text }),
                   );
                 },
-                !!repo.demo ||
+                busy ||
+                  !!repo.demo ||
                   !head ||
                   (kind === "fileBlame" && f.index === "A"),
               ),
@@ -1148,14 +1165,14 @@ function Changes({
             () => {
               void onAction({ kind: "ignoreFile", paths: [f.path] });
             },
-            !!repo.demo,
+            busy || !!repo.demo,
           ),
           item(
             "ignoreFileLocally",
             () => {
               void onAction({ kind: "ignoreFileLocally", paths: [f.path] });
             },
-            !!repo.demo,
+            busy || !!repo.demo,
           ),
         ]);
       groups.push(
@@ -1169,7 +1186,7 @@ function Changes({
                     paths: [f.path],
                     extra: "untracked",
                   }),
-                false,
+                busy,
                 true,
               ),
             ]
@@ -1181,7 +1198,7 @@ function Changes({
                     kind: "stash",
                     paths: filePaths([f]),
                   }),
-                !!repo.demo || !head,
+                busy || !!repo.demo || !head,
               ),
               ...(!isStaged
                 ? [
@@ -1192,7 +1209,7 @@ function Changes({
                           kind: "discard",
                           paths: [f.path],
                         }),
-                      false,
+                      busy,
                       true,
                     ),
                   ]
@@ -1206,14 +1223,14 @@ function Changes({
         () => {
           void onAction({ kind: "stage", paths: filePaths(unstaged) });
         },
-        !unstaged.length,
+        busy || !unstaged.length,
       ),
       item(
         "unstageAll",
         () => {
           void onAction({ kind: "unstage", paths: filePaths(staged) });
         },
-        !staged.length,
+        busy || !staged.length,
       ),
     ]);
     if (untracked || (!f && !isStaged)) {
@@ -1227,7 +1244,7 @@ function Changes({
               paths: untrackedFiles.map((f) => f.path),
               extra: "untracked",
             }),
-          !untrackedFiles.length,
+          !untrackedFiles.length || busy,
           true,
         ),
       ]);
@@ -1297,7 +1314,7 @@ function Changes({
                 }
               }}
               key={f.path}
-              className={`file-row ${selected?.file.path === f.path && selected.staged === isStaged ? "selected" : ""}`}
+              className={`file-row ${selected?.file.path === f.path && selected.staged === isStaged ? "selected" : ""} ${fileMenu?.file?.path === f.path && fileMenu.staged === isStaged ? "context-target" : ""}`}
             >
               <button
                 onClick={() => {
@@ -1361,7 +1378,6 @@ function Changes({
         <FileContextMenu
           x={fileMenu.x}
           y={fileMenu.y}
-          busy={busy}
           groups={menuGroups()}
           onClose={() => setFileMenu(null)}
         />

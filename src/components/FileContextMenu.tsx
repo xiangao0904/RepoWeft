@@ -2,22 +2,22 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "../lib/i18n";
 
+export type FileMenuItem = {
+  label: string;
+  disabled?: boolean;
+  danger?: boolean;
+  run: () => void;
+};
+
 export function FileContextMenu({
   x,
   y,
-  busy,
   groups,
   onClose,
 }: {
   x: number;
   y: number;
-  busy: boolean;
-  groups: {
-    label: string;
-    disabled?: boolean;
-    danger?: boolean;
-    run: () => void;
-  }[][];
+  groups: FileMenuItem[][];
   onClose: () => void;
 }) {
   const { t } = useI18n();
@@ -36,7 +36,9 @@ export function FileContextMenu({
       x: Math.max(8, Math.min(x, window.innerWidth - bounds.width - 8)),
       y: Math.max(8, Math.min(y, window.innerHeight - bounds.height - 8)),
     });
-    menu.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+    menu
+      .querySelector<HTMLButtonElement>("button:not(:disabled)")
+      ?.focus({ preventScroll: true });
   }, [x, y]);
   useEffect(() => {
     const menu = root.current;
@@ -47,14 +49,24 @@ export function FileContextMenu({
     const scroll = (event: Event) => {
       if (!menu?.contains(event.target as Node)) close.current();
     };
+    // Escape must dismiss the menu even when focus left it, so it listens on the
+    // document rather than on the menu's own key handler.
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      close.current();
+    };
     const dismiss = () => close.current();
     document.addEventListener("pointerdown", outside, true);
     document.addEventListener("scroll", scroll, true);
+    document.addEventListener("keydown", key, true);
     window.addEventListener("resize", dismiss);
     window.addEventListener("blur", dismiss);
     return () => {
       document.removeEventListener("pointerdown", outside, true);
       document.removeEventListener("scroll", scroll, true);
+      document.removeEventListener("keydown", key, true);
       window.removeEventListener("resize", dismiss);
       window.removeEventListener("blur", dismiss);
       if (
@@ -79,7 +91,7 @@ export function FileContextMenu({
         event.stopPropagation();
       }}
       onKeyDown={(event) => {
-        if (["Escape", "Tab"].includes(event.key)) {
+        if (event.key === "Tab") {
           event.preventDefault();
           event.stopPropagation();
           onClose();
@@ -120,9 +132,9 @@ export function FileContextMenu({
               role="menuitem"
               key={item.label}
               className={item.danger ? "context-menu-danger" : undefined}
-              disabled={busy || item.disabled}
+              disabled={item.disabled}
               onPointerEnter={(event) => {
-                if (!busy && !item.disabled) event.currentTarget.focus();
+                if (!item.disabled) event.currentTarget.focus();
               }}
               onClick={() => {
                 onClose();

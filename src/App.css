@@ -1821,6 +1821,10 @@ kbd {
 .file-row.selected {
   background: var(--accent-bg);
 }
+.file-row.context-target {
+  background: var(--surface-hover);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
 .file-row > button:first-child {
   justify-content: flex-start;
   gap: 8px;
