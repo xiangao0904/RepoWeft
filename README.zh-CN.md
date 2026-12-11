@@ -27,7 +27,7 @@ RepoWeft 是基于 Tauri、React 和 TypeScript 的桌面 Git 客户端，用于
 
 ## 安装
 
-从 [GitHub Releases](https://github.com/xiangao0904/RepoWeft/releases/latest) 下载 `RepoWeft_0.1.0_x64-setup.exe` 并安装。安装程序会复用已有 Git；缺少时，经确认后下载并校验官方 Git for Windows 安装程序，打开 Git 安装向导，完成后继续安装 RepoWeft。下载失败时可以重试，或从 [gitforwindows.org](https://gitforwindows.org/) 手动安装 Git。WebView2 运行时由安装程序按需安装。
+从 [GitHub Releases](https://github.com/xiangao0904/RepoWeft/releases/latest) 下载 `RepoWeft_0.1.1_x64-setup.exe` 并安装。安装程序会复用已有 Git；缺少时，经确认后下载并校验官方 Git for Windows 安装程序，打开 Git 安装向导，完成后继续安装 RepoWeft。下载失败时可以重试，或从 [gitforwindows.org](https://gitforwindows.org/) 手动安装 Git。WebView2 运行时由安装程序按需安装。
 
 ## 从源码构建
 
