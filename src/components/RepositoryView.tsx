@@ -254,6 +254,18 @@ function History(props: RepoViewProps) {
   const [detailError, setDetailError] = useState("");
   const [detailTab, setDetailTab] = useState<"details" | "files">("details");
   const [file, setFile] = useState<string | null>(null);
+  const [fileMenu, setFileMenu] = useState<{
+    x: number;
+    y: number;
+    path: string;
+  } | null>(null);
+  const [fileInfo, setFileInfo] = useState<{
+    title: string;
+    text: string;
+  } | null>(null);
+  useEffect(() => {
+    setFileMenu(null);
+  }, [selected?.hash]);
   const [workingDiff, setWorkingDiff] = useState<{
     path: string;
     staged: boolean;
@@ -448,6 +460,69 @@ function History(props: RepoViewProps) {
     visible.length,
     start + Math.ceil(viewportHeight / rowHeight) + 12,
   );
+  const copyText = (value: string) => {
+    void navigator.clipboard
+      .writeText(value)
+      .catch((error) => notify(errorText(error, t), true));
+  };
+  // A commit's file list is a record of the past, so the menu offers the
+  // read-only half of the pending-changes menu: no staging or discarding.
+  function fileMenuGroups(): FileMenuItem[][] {
+    if (!fileMenu) return [];
+    const path = fileMenu.path;
+    const local = repo.location.kind === "local" && !repo.demo;
+    const absolute = `${repo.location.path.replace(/[\\/]+$/, "")}/${path}`;
+    const item = (
+      label: MessageKey,
+      run: () => void,
+      disabled = false,
+    ): FileMenuItem => ({ label: t(label), run, disabled });
+    const reveal = async (inExplorer: boolean) => {
+      try {
+        if (inExplorer) await revealItemInDir(absolute);
+        else await openPath(absolute);
+      } catch (error) {
+        notify(errorText(error, t), true);
+      }
+    };
+    return [
+      [
+        item("viewFileDiff", () => {
+          setFile(path);
+          setDetailTab("files");
+        }),
+      ],
+      [
+        item(
+          "openFile",
+          () => {
+            void reveal(false);
+          },
+          !local,
+        ),
+        item(
+          "revealFile",
+          () => {
+            void reveal(true);
+          },
+          !local,
+        ),
+        item("copyPath", () => copyText(path)),
+        item("copyFullPath", () => copyText(absolute), !local),
+      ],
+      (["fileHistory", "fileBlame"] as const).map((kind) =>
+        item(
+          kind,
+          () => {
+            void props.onAction({ kind, paths: [path] }, (text) =>
+              setFileInfo({ title: `${t(kind)} · ${path}`, text }),
+            );
+          },
+          props.busy || !!repo.demo,
+        ),
+      ),
+    ];
+  }
   return (
     <div
       ref={layoutRef}
@@ -480,6 +555,19 @@ function History(props: RepoViewProps) {
           onAction={props.onAction}
           onClose={() => setActionCommit(null)}
         />
+      )}
+      {fileMenu && (
+        <FileContextMenu
+          x={fileMenu.x}
+          y={fileMenu.y}
+          groups={fileMenuGroups()}
+          onClose={() => setFileMenu(null)}
+        />
+      )}
+      {fileInfo && (
+        <Modal title={fileInfo.title} onClose={() => setFileInfo(null)}>
+          <pre className="file-info-output">{fileInfo.text}</pre>
+        </Modal>
       )}
       <div className="repository-center-column">
         <OperationStatus {...props} />
@@ -866,10 +954,36 @@ function History(props: RepoViewProps) {
                       render={(f) => (
                         <button
                           key={f.path}
-                          className={file === f.path ? "active" : ""}
+                          className={`${file === f.path ? "active" : ""} ${fileMenu?.path === f.path ? "context-target" : ""}`}
                           onClick={() => {
                             setFile(f.path);
                             setDetailTab("files");
+                          }}
+                          onContextMenu={(event) => {
+                            event.preventDefault();
+                            event.currentTarget.focus();
+                            const bounds =
+                              event.currentTarget.getBoundingClientRect();
+                            setFileMenu({
+                              x: event.clientX || bounds.left + 16,
+                              y: event.clientY || bounds.top + 16,
+                              path: f.path,
+                            });
+                          }}
+                          onKeyDown={(event) => {
+                            if (
+                              event.key !== "ContextMenu" &&
+                              !(event.shiftKey && event.key === "F10")
+                            )
+                              return;
+                            event.preventDefault();
+                            const bounds =
+                              event.currentTarget.getBoundingClientRect();
+                            setFileMenu({
+                              x: bounds.left + 16,
+                              y: bounds.top + 16,
+                              path: f.path,
+                            });
                           }}
                         >
                           <FileText size={15} />
