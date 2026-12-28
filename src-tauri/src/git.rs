@@ -1504,7 +1504,13 @@ fn reword(location: &Location, target: &str, message: &str) -> Result<String, St
     )
 }
 #[tauri::command]
-pub async fn repository_create(path: String, url: Option<String>) -> Result<(), String> {
+pub async fn repository_create(
+    path: String,
+    url: Option<String>,
+    origin: Option<String>,
+    github_name: Option<String>,
+    private: Option<bool>,
+) -> Result<(), String> {
     blocking(move || {
         valid_text(&path)?;
         if !std::path::Path::new(&path).is_absolute() {
@@ -1532,6 +1538,34 @@ pub async fn repository_create(path: String, url: Option<String>) -> Result<(), 
             let mut cmd = Command::new("git");
             cmd.args(["init", "--", &path]);
             output(cmd, 30)?;
+            if origin.is_some() || github_name.is_some() {
+                let mut list = Command::new("git");
+                list.current_dir(&path).arg("remote");
+                if output(list, 30)?.lines().any(|line| line == "origin") {
+                    return Err("CREATE_ORIGIN_EXISTS".into());
+                }
+                let (remote, account) = if let Some(name) = github_name {
+                    let (url, id) =
+                        crate::accounts::create_github_repository(&name, private.unwrap_or(true))?;
+                    (url, Some(id))
+                } else {
+                    (origin.unwrap_or_default(), None)
+                };
+                valid_text(&remote)?;
+                if remote.trim().is_empty() || remote.starts_with('-') {
+                    return Err("Invalid repository URL".into());
+                }
+                let mut add = Command::new("git");
+                add.current_dir(&path)
+                    .args(["remote", "add", "origin", &remote]);
+                if let Some(id) = account {
+                    output(add, 30).map_err(|_| format!("CREATE_ATTACH:{remote}"))?;
+                    crate::accounts::write_binding(&path, Some(&id))
+                        .map_err(|_| "CREATE_BINDING")?;
+                } else {
+                    output(add, 30)?;
+                }
+            }
         }
         Ok(())
     })

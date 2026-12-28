@@ -210,6 +210,9 @@ function HostDialog({
 
 function RepositoryDialog({ dialog, onClose, onOpen, onAction }: DialogProps) {
   const { t } = useI18n();
+  const [remoteMode, setRemoteMode] = useState("local");
+  const [remoteValue, setRemoteValue] = useState("");
+  const [visibility, setVisibility] = useState("private");
   const [path, setPath] = useState("");
   const [value, setValue] = useState("");
   const [extra, setExtra] = useState("");
@@ -337,6 +340,14 @@ function RepositoryDialog({ dialog, onClose, onOpen, onAction }: DialogProps) {
           await gitService.create(
             path.trim(),
             dialog.type === "clone" ? value.trim() : undefined,
+            dialog.type === "init" && remoteMode === "github"
+              ? {
+                  githubName: remoteValue.trim(),
+                  private: visibility === "private",
+                }
+              : dialog.type === "init" && remoteMode === "existing"
+                ? { origin: remoteValue.trim() }
+                : undefined,
           );
         const clean = path.trim().replace(/[\\/]+$/, "");
         const repo: Repository = {
@@ -580,6 +591,50 @@ function RepositoryDialog({ dialog, onClose, onOpen, onAction }: DialogProps) {
               <code>{target}</code>
             </p>
           )}
+          {dialog.type === "init" && (
+            <>
+              <label>
+                {t("remotes")}
+                <select
+                  disabled={busy}
+                  value={remoteMode}
+                  onChange={(event) => {
+                    setRemoteMode(event.target.value);
+                    setRemoteValue("");
+                    setError("");
+                  }}
+                >
+                  <option value="local">{t("localOnly")}</option>
+                  <option value="existing">{t("existingOrigin")}</option>
+                  <option value="github">{t("createGithub")}</option>
+                </select>
+              </label>
+              {remoteMode !== "local" && (
+                <label>
+                  {t(remoteMode === "github" ? "githubName" : "remoteUrl")}
+                  <input
+                    disabled={busy}
+                    required
+                    value={remoteValue}
+                    onChange={(event) => setRemoteValue(event.target.value)}
+                  />
+                </label>
+              )}
+              {remoteMode === "github" && (
+                <label>
+                  {t("visibility")}
+                  <select
+                    disabled={busy}
+                    value={visibility}
+                    onChange={(event) => setVisibility(event.target.value)}
+                  >
+                    <option value="private">{t("privateRepo")}</option>
+                    <option value="public">{t("publicRepo")}</option>
+                  </select>
+                </label>
+              )}
+            </>
+          )}
           {error && (
             <p role="alert" className="inline-error">
               {error}
@@ -597,7 +652,14 @@ function RepositoryDialog({ dialog, onClose, onOpen, onAction }: DialogProps) {
           </button>
           <button
             className="primary-button"
-            disabled={busy || (isRemote && !path) || (creating && !name.trim())}
+            disabled={
+              busy ||
+              (dialog.type === "init" &&
+                remoteMode !== "local" &&
+                !remoteValue.trim()) ||
+              (isRemote && !path) ||
+              (creating && !name.trim())
+            }
           >
             {busy ? (
               <LoaderCircle size={16} className="spin" />

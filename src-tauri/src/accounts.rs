@@ -198,6 +198,57 @@ fn credential_matches(fields: &[String]) -> bool {
         && fields.iter().any(|s| s == "host=github.com")
 }
 
+fn account_token(account: &Account) -> Result<String, String> {
+    let token = if account.method == "oauth" {
+        crate::oauth::usable_token(&account.id)?
+    } else {
+        token_entry(&account.id)?
+            .get_password()
+            .map_err(|_| "ACCOUNT_REAUTHORIZE")?
+    };
+    Ok(token)
+}
+
+pub(crate) fn create_github_repository(
+    name: &str,
+    private: bool,
+) -> Result<(String, String), String> {
+    let (id, token) = {
+        let _guard = STORE_LOCK.lock().map_err(|_| "ACCOUNT_STORAGE_FAILED")?;
+        let state = read()?;
+        let account = selected_account(&state, None)?.ok_or("CREATE_ACCOUNT_REQUIRED")?;
+        if account.reauthorize {
+            return Err("ACCOUNT_REAUTHORIZE".into());
+        }
+        (account.id.clone(), account_token(account)?)
+    };
+    let client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(30))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|_| "ACCOUNT_NETWORK_FAILED")?;
+    let response = client
+        .post("https://api.github.com/user/repos")
+        .header("User-Agent", "RepoWeft")
+        .header("Accept", "application/vnd.github+json")
+        .bearer_auth(token)
+        .json(&serde_json::json!({"name": name, "private": private}))
+        .send()
+        .map_err(|_| "CREATE_UNCERTAIN")?;
+    match response.status().as_u16() {
+        201 => (),
+        401 | 403 | 404 => return Err("CREATE_PERMISSION".into()),
+        422 => return Err("CREATE_INVALID".into()),
+        _ => return Err("CREATE_UNCERTAIN".into()),
+    }
+    let data: serde_json::Value = response.json().map_err(|_| "CREATE_UNCERTAIN")?;
+    let url = data["clone_url"]
+        .as_str()
+        .filter(|url| url.starts_with("https://github.com/"))
+        .ok_or("CREATE_UNCERTAIN")?;
+    Ok((url.to_owned(), id))
+}
+
 // Each command captures its selected account. No global Git config or remote URL is changed.
 pub fn configure(command: &mut Command, path: Option<&str>) -> Result<Option<String>, String> {
     let _guard = STORE_LOCK.lock().map_err(|_| "ACCOUNT_STORAGE_FAILED")?;
@@ -212,13 +263,7 @@ pub fn configure(command: &mut Command, path: Option<&str>) -> Result<Option<Str
     if account.reauthorize {
         return Err("ACCOUNT_REAUTHORIZE".into());
     }
-    let token = if account.method == "oauth" {
-        crate::oauth::usable_token(&account.id)?
-    } else {
-        token_entry(&account.id)?
-            .get_password()
-            .map_err(|_| "ACCOUNT_REAUTHORIZE")?
-    };
+    let token = account_token(account)?;
     let executable = std::env::current_exe()
         .map_err(|_| "ACCOUNT_STORAGE_FAILED")?
         .to_string_lossy()

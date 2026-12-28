@@ -475,6 +475,24 @@ export const en = {
   openTitle: "Open a repository",
   openHint: "Choose an existing Git working directory.",
   initTitle: "Initialize a repository",
+  localOnly: "Local only",
+  existingOrigin: "Add existing remote (origin)",
+  createGithub: "Create on GitHub with the active account",
+  githubName: "GitHub repository name",
+  visibility: "Visibility",
+  privateRepo: "Private",
+  publicRepo: "Public",
+  createAccount: "Connect a GitHub account in Settings first.",
+  createPermission:
+    "GitHub denied repository creation. Check the active account’s repository creation permissions.",
+  createInvalid: "Check the repository name. It may already exist on GitHub.",
+  createUncertain:
+    "Check GitHub before retrying. The repository may have been created.",
+  createExists: "This folder already has an origin remote.",
+  createBinding:
+    "The remote was added. Select the repository account in Settings.",
+  createAttach:
+    "GitHub created the repository. Choose Add existing remote and enter this URL",
   initHint: "Create a new Git repository in the selected folder.",
   settingsDescription: "Make this workspace feel like yours.",
   appearance: "Appearance",
@@ -971,6 +989,20 @@ export const zh: Record<MessageKey, string> = {
   openTitle: "打开仓库",
   openHint: "选择一个已有的 Git 工作目录。",
   initTitle: "初始化仓库",
+  localOnly: "仅本地",
+  existingOrigin: "添加已有远程仓库 (origin)",
+  createGithub: "使用当前账号在 GitHub 上创建",
+  githubName: "GitHub 仓库名称",
+  visibility: "可见性",
+  privateRepo: "私有",
+  publicRepo: "公开",
+  createAccount: "请先在设置中连接 GitHub 账号。",
+  createPermission: "GitHub 拒绝创建仓库，请检查当前账号的仓库创建权限。",
+  createInvalid: "请检查仓库名称，GitHub 上可能已有同名仓库。",
+  createUncertain: "仓库可能已创建，请先在 GitHub 上确认再重试。",
+  createExists: "此目录已配置 origin 远程仓库。",
+  createBinding: "已添加远程仓库，请在设置中选择仓库账号。",
+  createAttach: "GitHub 已创建仓库，请选择添加已有远程仓库并填写以下地址",
   initHint: "在选定目录中创建新的 Git 仓库。",
   settingsDescription: "让工作区更合你的习惯。",
   appearance: "外观",
@@ -1033,6 +1065,8 @@ export function errorText(
   t: (key: MessageKey) => string,
 ): string {
   const message = error instanceof Error ? error.message : String(error);
+  if (message.startsWith("CREATE_ATTACH:"))
+    return t("createAttach") + " " + message.slice(14);
   switch (message) {
     case "DIFF_TOO_LARGE":
       return t("diffTooLarge");
@@ -1060,6 +1094,18 @@ export function errorText(
       return t("accountSystemCheck");
     case "ACCOUNT_CREDENTIAL_CHANGED":
       return t("accountCredentialChanged");
+    case "CREATE_ACCOUNT_REQUIRED":
+      return t("createAccount");
+    case "CREATE_PERMISSION":
+      return t("createPermission");
+    case "CREATE_INVALID":
+      return t("createInvalid");
+    case "CREATE_UNCERTAIN":
+      return t("createUncertain");
+    case "CREATE_ORIGIN_EXISTS":
+      return t("createExists");
+    case "CREATE_BINDING":
+      return t("createBinding");
     case "ACCOUNT_REAUTHORIZE":
       return t("accountReauthorizeHint");
     case "ACCOUNT_PAT_MISSING":

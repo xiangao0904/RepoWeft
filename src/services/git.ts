@@ -529,8 +529,12 @@ export const gitService = {
     else throw new Error("DEMO_UNAVAILABLE");
     return "DEMO_OK";
   },
-  create(path: string, url?: string): Promise<void> {
-    return sshCall("repository_create", { path, url: url ?? null });
+  create(
+    path: string,
+    url?: string,
+    options?: { origin?: string; githubName?: string; private?: boolean },
+  ): Promise<void> {
+    return sshCall("repository_create", { path, url: url ?? null, ...options });
   },
   test(host: SSHHost): Promise<string> {
     return sshCall("ssh_test", { host }, host);
